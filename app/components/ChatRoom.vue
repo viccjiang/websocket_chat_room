@@ -1,0 +1,172 @@
+<script setup lang="ts">
+import { ref, nextTick, watch, computed } from 'vue'
+import type { ChatMessage } from '../types/chat'
+import { formatTime } from '../utils/formatTime'
+import { initials, avatarColor } from '../utils/avatar'
+
+const props = defineProps<{
+  username: string
+  connected: boolean
+  online: number
+  messages: ChatMessage[]
+  channel: string
+}>()
+
+const emit = defineEmits<{ (e: 'send', text: string): void }>()
+
+const input = ref('')
+const listRef = ref<HTMLElement | null>(null)
+const textareaRef = ref<HTMLTextAreaElement | null>(null)
+
+function scrollToBottom() {
+  nextTick(() => {
+    if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
+  })
+}
+
+function handleSend() {
+  if (!input.value.trim()) return
+  emit('send', input.value)
+  input.value = ''
+  autoResize()
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault()
+    handleSend()
+  }
+}
+
+function autoResize() {
+  const el = textareaRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+}
+
+// 把訊息分組：同一使用者連續發言合併顯示
+interface RenderItem {
+  kind: 'chat' | 'system'
+  msg: ChatMessage
+  grouped: boolean
+  isMine: boolean
+}
+
+const rendered = computed<RenderItem[]>(() => {
+  const out: RenderItem[] = []
+  let prev: ChatMessage | null = null
+  for (const m of props.messages) {
+    if (m.type === 'system') {
+      out.push({ kind: 'system', msg: m, grouped: false, isMine: false })
+      prev = null
+      continue
+    }
+    const grouped = !!prev
+      && prev.type === 'chat'
+      && prev.user === m.user
+      && m.time - prev.time < 5 * 60 * 1000
+    out.push({
+      kind: 'chat',
+      msg: m,
+      grouped,
+      isMine: m.user === props.username
+    })
+    prev = m
+  }
+  return out
+})
+
+watch(() => props.messages.length, scrollToBottom)
+</script>
+
+<template>
+  <section class="chat">
+    <header class="chat-header">
+      <div class="channel">
+        <span class="hash">#</span>
+        <span class="name">{{ channel }}</span>
+        <span class="topic">即時廣播頻道 · 任何人都能看見訊息</span>
+      </div>
+      <div class="header-actions">
+        <span class="pill">
+          <span class="dot" :class="{ on: connected }"></span>
+          {{ connected ? 'Connected' : 'Disconnected' }}
+        </span>
+        <span class="pill">{{ online }} online</span>
+      </div>
+    </header>
+
+    <main ref="listRef" class="message-list">
+      <div v-if="messages.length === 0" class="empty">
+        <div class="icon">💬</div>
+        <div class="title">#{{ channel }} 還沒有訊息</div>
+        <div class="desc">成為第一個打招呼的人吧。</div>
+      </div>
+
+      <template v-else>
+        <div class="day-divider">
+          <div class="line"></div>
+          <div class="label">今天</div>
+          <div class="line"></div>
+        </div>
+
+        <template v-for="(item, i) in rendered" :key="i">
+          <div v-if="item.kind === 'system'" class="system-msg">
+            {{ item.msg.text }}
+          </div>
+          <div
+            v-else
+            class="message"
+            :class="{ grouped: item.grouped, mine: item.isMine }"
+          >
+            <div
+              class="avatar"
+              :style="{ background: avatarColor(item.msg.user || '') }"
+            >
+              {{ initials(item.msg.user || '?') }}
+            </div>
+            <div class="body">
+              <div class="meta">
+                <span class="name">{{ item.isMine ? '你' : item.msg.user }}</span>
+                <span class="time">{{ formatTime(item.msg.time) }}</span>
+              </div>
+              <div class="bubble">{{ item.msg.text }}</div>
+            </div>
+          </div>
+        </template>
+      </template>
+    </main>
+
+    <div class="composer">
+      <div class="composer-inner">
+        <textarea
+          ref="textareaRef"
+          v-model="input"
+          :disabled="!connected"
+          :placeholder="`傳訊息到 #${channel}`"
+          rows="1"
+          @input="autoResize"
+          @keydown="onKeydown"
+        />
+        <div class="toolbar">
+          <div class="tools">
+            <button class="tool" title="附件">+</button>
+            <button class="tool" title="表情">☺</button>
+            <button class="tool" title="提及">@</button>
+          </div>
+          <button
+            class="send"
+            :disabled="!connected || !input.trim()"
+            @click="handleSend"
+          >
+            送出
+          </button>
+        </div>
+      </div>
+      <div class="hint">
+        <kbd>Enter</kbd> 送出 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 換行
+      </div>
+    </div>
+  </section>
+</template>

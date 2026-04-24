@@ -1,0 +1,39 @@
+// ===== Design Tokens =====
+:root {
+  --brand: #5b5bf5;
+  --brand-hover: #4a4adb;
+  --brand-soft: #eef0ff;
+
+  --bg-app: #f7f8fa;
+  --bg-sidebar: #16161d;
+  --bg-sidebar-hover: #23232d;
+  --bg-sidebar-active: #2d2d3a;
+  --bg-card: #ffffff;
+  --bg-chat: #ffffff;
+  --bg-input: #f2f3f5;
+
+  --text-primary: #1a1a22;
+  --text-secondary: #656573;
+  --text-muted: #9a9aa8;
+  --text-on-dark: #e6e6ef;
+  --text-on-dark-muted: #8a8a99;
+
+  --border: #e8e9ee;
+  --border-strong: #d8d9e0;
+
+  --danger: #e05252;
+  --success: #2bb673;
+  --warning: #f5a623;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 20, 40, .04), 0 1px 3px rgba(20, 20, 40, .06);
+  --shadow-md: 0 4px 12px rgba(20, 20, 40, .08);
+  --shadow-lg: 0 24px 60px rgba(20, 20, 40, .18);
+
+  --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI",
+          "PingFang TC", "Microsoft JhengHei", sans-serif;
+}

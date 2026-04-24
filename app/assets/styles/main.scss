@@ -1,0 +1,9 @@
+// ===== Entry point =====
+// 順序：tokens → reset → layout → 各區塊
+@use 'tokens';
+@use 'reset';
+@use 'layout';
+@use 'onboarding';
+@use 'sidebar';
+@use 'chat';
+@use 'composer';

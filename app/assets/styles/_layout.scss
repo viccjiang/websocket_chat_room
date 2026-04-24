@@ -1,0 +1,16 @@
+// ===== App Layout =====
+.app {
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+// ===== Responsive =====
+@media (max-width: 720px) {
+  .sidebar { width: 220px; }
+  .chat-header .topic { display: none; }
+}
+
+@media (max-width: 560px) {
+  .sidebar { display: none; }
+}
