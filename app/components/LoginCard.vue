@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
+const props = defineProps<{ name: string; error: string }>()
 const emit = defineEmits<{ (e: 'join', name: string): void }>()
-const draftName = ref('')
+const draftName = ref(props.name)
 
 function submit() {
   if (!draftName.value.trim()) return
@@ -30,6 +31,7 @@ function submit() {
         autofocus
         @keyup.enter="submit"
       />
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
       <button class="primary" :disabled="!draftName.trim()" @click="submit">
         進入工作區

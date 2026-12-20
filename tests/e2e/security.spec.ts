@@ -1,0 +1,96 @@
+import { bubble, chat, expect, expectConnected, join, test } from './helpers'
+
+test('正式版帶有安全標頭', async ({ request }) => {
+  const headers = (await request.get('/')).headers()
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['referrer-policy']).toBe('same-origin')
+})
+
+test('訊息和暱稱裡的 HTML 只會顯示成文字', async ({ page, connect }) => {
+  await join(page, 'Reader')
+  await expectConnected(page)
+  const attacker = await connect('<b>Mallory</b>')
+  const html = '<img src=x onerror="document.title=\'hacked\'">'
+  attacker.say(html)
+  await expect(bubble(page, html)).toBeVisible()
+  await expect(page.locator('.message .name')).toHaveText('<b>Mallory</b>')
+  await expect(page.locator('.message img, .message b')).toHaveCount(0)
+  await expect(page).not.toHaveTitle('hacked')
+})
+
+test('其他網站不能連線，換路徑也不行', async ({ connect, baseURL }) => {
+  const evil = 'https://evil.example'
+  for (const path of ['/_ws', '/foo', '/_ws/x', '/_WS']) {
+    await expect(connect('Spy', { path, origin: evil }), path).rejects.toThrow('連線被拒絕')
+  }
+  await expect(connect('Spy', { origin: 'null' })).rejects.toThrow('連線被拒絕')
+  await connect('Friend', { origin: baseURL })
+})
+
+test('不能用看起來相同的暱稱冒充別人', async ({ connect }) => {
+  await connect('Alice')
+  const disguises = [
+    'aLICE', 'Ａｌｉｃｅ', '  Alice ',
+    ...['\u200B', '\u3164', '\u115F', '\uFFA0', '\u2800', '\u034F', '\uFE0F', '\u{E0100}'].map(c => `Alice${c}`)
+  ]
+  const reserved = ['你', '系統', '匿名', '你\u3164', '', '\u200B', '\u3164', '\u2800']
+  for (const name of [...disguises, ...reserved]) {
+    const impostor = await connect(name)
+    await expect.poll(impostor.errorCode, { message: JSON.stringify(name) }).toBe('name_taken')
+  }
+})
+
+test('不採用訊息自稱的暱稱，異常格式也不影響其他人', async ({ page, connect }) => {
+  await join(page, 'Reader')
+  await expectConnected(page)
+  const attacker = await connect('Mallory')
+  for (const raw of ['null', '{{{', '{"type":"chat","text":{"toString":null}}', '{"type":"chat","user":{"a":1},"text":"偽造"}']) attacker.ws.send(raw)
+  await expect(bubble(page, '偽造')).toBeVisible()
+  await expect(page.locator('.message .name')).toHaveText('Mallory')
+})
+
+test('持續洗版會被斷線，其他人只看到限額內的訊息', async ({ connect }) => {
+  const listener = await connect('Listener')
+  const flooder = await connect('Flooder')
+  for (let i = 0; i < 200; i++) flooder.say('洗版')
+  await expect.poll(() => flooder.messages.some(m => m.code === 'flood')).toBe(true)
+  await expect.poll(() => listener.messages.at(-1)?.online).toBe(1)
+  expect(listener.messages.filter(m => m.text === '洗版')).toHaveLength(10)
+})
+
+test('一則超大訊息不會讓聊天室當掉', async ({ connect }) => {
+  const [alice, bob] = [await connect('Alice'), await connect('Bob')]
+  const heavy = await connect('Heavy')
+  await expect.poll(() => bob.messages.at(-1)?.online).toBe(3)
+  heavy.ws.send(`{"type":"chat","text":"過大的訊息","a":[${'{},'.repeat(10_000_000)}{}]}`)
+  await expect.poll(() => bob.messages.at(-1)?.online, { message: '送出者被斷線' }).toBe(2)
+
+  const longest = '測'.repeat(500)
+  alice.say(longest)
+  await expect.poll(() => bob.heard(longest)?.user).toBe('Alice')
+  expect(bob.heard('過大的訊息')).toBeUndefined()
+})
+
+test('Host 標頭格式錯誤的連線不會害其他人進不來', async ({ connect, connectHostile }) => {
+  await connectHostile('/_ws?name=Mallory', '[')
+  const newcomer = await connect('Newcomer')
+  await expect.poll(() => newcomer.messages.some(m => m.online)).toBe(true)
+})
+
+test('閒置休眠後仍能聊天，被拒絕的冒名者不能發言也看不到訊息', async ({ connect, connectHostile }) => {
+  test.setTimeout(60_000)
+  const [alice, bob] = [await connect('Alice'), await connect('Bob')]
+  const impostor = await connectHostile('/_ws?name=Alice&client=evil')
+  await expect.poll(impostor.received).toContain('name_taken')
+
+  await new Promise(resolve => setTimeout(resolve, 20_000)) // Cloudflare 閒置 10 秒後才會休眠
+  impostor.send(chat('我是假的 Alice'))
+  alice.say('休眠後的訊息')
+  await expect.poll(() => bob.heard('休眠後的訊息')?.user).toBe('Alice')
+  bob.say('回覆')
+  await expect.poll(() => alice.heard('回覆')?.user).toBe('Bob')
+  expect(bob.heard('我是假的 Alice')).toBeUndefined()
+  expect(impostor.received()).not.toContain('休眠後的訊息')
+})

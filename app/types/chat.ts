@@ -7,8 +7,21 @@ export interface ChatMessage {
   online?: number
 }
 
+export interface ServerError {
+  type: 'error'
+  code: 'rate_limited' | 'flood' | 'room_full' | 'name_taken' | 'replaced'
+  text: string
+  time: number
+}
+
 export interface OutgoingMessage {
   type: 'chat'
-  user: string
   text: string
+}
+
+// 顯示在聊天室上方的提示
+export interface ChatNotice {
+  level: 'warning' | 'error'
+  text: string
+  canRetry?: boolean
 }

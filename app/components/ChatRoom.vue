@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, nextTick, watch, computed } from 'vue'
-import type { ChatMessage } from '../types/chat'
+import type { ChatMessage, ChatNotice } from '../types/chat'
 import { formatTime } from '../utils/formatTime'
 import { initials, avatarColor } from '../utils/avatar'
 
@@ -9,10 +9,14 @@ const props = defineProps<{
   connected: boolean
   online: number
   messages: ChatMessage[]
+  notice: ChatNotice | null
   channel: string
 }>()
 
-const emit = defineEmits<{ (e: 'send', text: string): void }>()
+const emit = defineEmits<{
+  (e: 'send', text: string): void
+  (e: 'retry'): void
+}>()
 
 const input = ref('')
 const listRef = ref<HTMLElement | null>(null)
@@ -77,7 +81,8 @@ const rendered = computed<RenderItem[]>(() => {
   return out
 })
 
-watch(() => props.messages.length, scrollToBottom)
+// 提示列出現或消失會改變訊息區高度，也要重新捲到底
+watch([() => props.messages.length, () => props.notice], scrollToBottom)
 </script>
 
 <template>
@@ -96,6 +101,11 @@ watch(() => props.messages.length, scrollToBottom)
         <span class="pill">{{ online }} online</span>
       </div>
     </header>
+
+    <div v-if="notice" class="notice" :class="notice.level" role="alert">
+      <span>{{ notice.text }}</span>
+      <button v-if="notice.canRetry" @click="emit('retry')">重新連線</button>
+    </div>
 
     <main ref="listRef" class="message-list">
       <div v-if="messages.length === 0" class="empty">
@@ -146,6 +156,7 @@ watch(() => props.messages.length, scrollToBottom)
           :disabled="!connected"
           :placeholder="`傳訊息到 #${channel}`"
           rows="1"
+          maxlength="500"
           @input="autoResize"
           @keydown="onKeydown"
         />

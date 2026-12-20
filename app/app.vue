@@ -5,13 +5,13 @@ import LoginCard from './components/LoginCard.vue'
 import Sidebar from './components/Sidebar.vue'
 import ChatRoom from './components/ChatRoom.vue'
 
-const { username, joined, connected, online, messages, join, send, leave } = useChat()
+const { username, joined, connected, online, messages, notice, joinError, join, send, retry, leave } = useChat()
 const activeChannel = ref('general')
 </script>
 
 <template>
   <div class="app">
-    <LoginCard v-if="!joined" @join="join" />
+    <LoginCard v-if="!joined" :name="username" :error="joinError" @join="join" />
     <template v-else>
       <Sidebar
         :username="username"
@@ -25,8 +25,10 @@ const activeChannel = ref('general')
         :connected="connected"
         :online="online"
         :messages="messages"
+        :notice="notice"
         :channel="activeChannel"
         @send="send"
+        @retry="retry"
       />
     </template>
   </div>
