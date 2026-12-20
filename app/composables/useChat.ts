@@ -64,7 +64,7 @@ export function useChat() {
       if (data.type === 'error') {
         if (data.code === 'rate_limited' || data.code === 'language_blocked') {
           setNotice({ level: 'warning', text: data.text }, NOTICE_DURATION)
-        } else if (data.code === 'name_taken') backToLogin(data.text)
+        } else if (data.code === 'name_taken' || data.code === 'name_blocked') backToLogin(data.text)
         else refuse(data.text)
         return
       }

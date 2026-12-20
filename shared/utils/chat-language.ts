@@ -1,4 +1,5 @@
 export const CHAT_LANGUAGE_NOTICE = '訊息含有不雅字詞，請修改後再送出。'
+export const NAME_LANGUAGE_NOTICE = '暱稱含有不雅字詞，請換一個。'
 
 const CHINESE_PROFANITY = /[他她你][媽妈]的|你他[媽妈]|[幹干操肏]你[娘媽妈]|王八蛋|狗娘[養养]的|婊子/
 // 單獨使用的感嘆詞也攔截，保留「幹部」、「樹幹」等一般詞彙。

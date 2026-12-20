@@ -2,7 +2,7 @@
 import { defineWebSocketHandler } from 'h3'
 import type { Peer, Message } from 'crossws'
 import type { ServerError } from '../../app/types/chat'
-import { CHAT_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
+import { CHAT_LANGUAGE_NOTICE, NAME_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
 import { cleanName, nameKey } from '#shared/utils/name'
 import { clientIp } from '../utils/ip'
 import { MAX_PAYLOAD } from '../utils/limits'
@@ -121,6 +121,11 @@ export default defineWebSocketHandler({
     if (hidden.has(peer.id)) return
 
     const me = identityOf(peer)
+    if (hasProfanity(me.name)) {
+      refuse(peer, 'name_blocked', NAME_LANGUAGE_NOTICE)
+      return
+    }
+
     const others = othersOf(peer)
     const sameName = others.filter(p => identityOf(p).key === me.key)
     const isSameClient = me.client !== '' && sameName.every(p => identityOf(p).client === me.client)
