@@ -9,7 +9,7 @@ export interface ChatMessage {
 
 export interface ServerError {
   type: 'error'
-  code: 'rate_limited' | 'language_blocked' | 'flood' | 'room_full' | 'ip_limit' | 'name_taken' | 'replaced'
+  code: 'rate_limited' | 'language_blocked' | 'flood' | 'room_full' | 'ip_limit' | 'name_taken' | 'name_blocked' | 'replaced'
   text: string
   time: number
 }

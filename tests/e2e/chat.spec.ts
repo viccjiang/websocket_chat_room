@@ -52,6 +52,33 @@ test('伺服器拒絕不雅訊息後，同一條連線可以繼續發言', async
   expect(listener.errorCode()).toBeUndefined()
 })
 
+test('不雅暱稱在登入畫面顯示提示，改名後可以加入', async ({ page }) => {
+  await page.goto('/')
+  const field = page.getByLabel('顯示名稱')
+  for (const name of ['王八蛋', 'ＦｕＣＫ', '他\u2800媽的']) {
+    await expect(async () => {
+      await field.fill('')
+      await field.fill(name)
+      await expect(field).toHaveAccessibleDescription('暱稱含有不雅字詞，請換一個。', { timeout: 500 })
+    }).toPass()
+    await expect(page.getByRole('button', { name: '進入工作區' })).toBeDisabled()
+    await field.press('Enter')
+    await expect(field).toHaveValue(name)
+  }
+  await submitName(page, '幹部')
+  await expectConnected(page)
+})
+
+test('伺服器拒絕不雅暱稱，對方不能發言也不算在人數內', async ({ connect }) => {
+  const listener = await connect('Listener')
+  const blocked = await connect('王八蛋')
+  await expect.poll(blocked.errorCode).toBe('name_blocked')
+  const next = await connect('Friendly')
+  await expect.poll(() => next.messages[0]?.online).toBe(2)
+  expect(blocked.messages.filter(m => m.type !== 'error')).toEqual([])
+  expect(listener.messages.some(m => m.online === 3)).toBe(false)
+})
+
 test('暱稱已有人使用時，回到登入畫面並可以改名', async ({ page, connect }) => {
   await connect('Vic')
   await join(page, 'Vic')

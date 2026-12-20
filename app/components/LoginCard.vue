@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { NAME_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
+import { cleanName } from '#shared/utils/name'
 
 const props = defineProps<{ name: string; error: string }>()
 const emit = defineEmits<{ (e: 'join', name: string): void }>()
 const draftName = ref(props.name)
+const hasBlockedWords = computed(() => hasProfanity(cleanName(draftName.value)))
+const message = computed(() => hasBlockedWords.value ? NAME_LANGUAGE_NOTICE : props.error)
 
 function submit() {
-  if (!draftName.value.trim()) return
+  if (!draftName.value.trim() || hasBlockedWords.value) return
   emit('join', draftName.value)
 }
 </script>
@@ -29,11 +33,13 @@ function submit() {
         placeholder="例如：Vic Chiang"
         maxlength="20"
         autofocus
+        :aria-invalid="hasBlockedWords"
+        :aria-describedby="message ? 'name-error' : undefined"
         @keyup.enter="submit"
       />
-      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+      <p v-if="message" id="name-error" class="form-error" role="alert">{{ message }}</p>
 
-      <button class="primary" :disabled="!draftName.trim()" @click="submit">
+      <button class="primary" :disabled="!draftName.trim() || hasBlockedWords" @click="submit">
         進入工作區
       </button>
 
