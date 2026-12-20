@@ -82,6 +82,15 @@ server/
 - **安全**：在線期間暱稱不可重複（大小寫、全形半形視為相同）；只接受同網域網頁連到 `/_ws` 的 WebSocket 連線；單則訊息上限 8 KB；正式版會加上 CSP 等安全標頭（設定在 `nuxt.config.ts`）
 - **重連**：斷線後自動重試 5 次，仍失敗則顯示提示與「重新連線」按鈕
 
+## 部署
+
+正式網址是 `https://chat.viccjiang.com`，由 Cloudflare Workers Builds 連接這個 repo，`main` 更新後自動部署：
+
+- Build command：`npm run build:cloudflare`
+- Deploy command：`npx wrangler deploy`
+
+網域設定在 `nuxt.config.ts` 的 `nitro.cloudflare.wrangler`，部署時會自動建立 DNS 紀錄與憑證。Fork 後要自行部署的話，請先改成自己的網域。
+
 ## 技術棧
 
 - [Nuxt 4](https://nuxt.com)
