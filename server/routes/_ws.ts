@@ -1,6 +1,8 @@
 // Nitro WebSocket route: ws://<host>/_ws
 import { defineWebSocketHandler } from 'h3'
 import type { Peer, Message } from 'crossws'
+import type { ServerError } from '../../app/types/chat'
+import { CHAT_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
 import { cleanName, nameKey } from '#shared/utils/name'
 import { clientIp } from '../utils/ip'
 import { MAX_PAYLOAD } from '../utils/limits'
@@ -67,12 +69,12 @@ function broadcast(targets: Peer[], data: unknown) {
   }
 }
 
-function sendError(peer: Peer, code: string, text: string) {
+function sendError(peer: Peer, code: ServerError['code'], text: string) {
   broadcast([peer], { type: 'error', code, text, time: Date.now() })
 }
 
 // 告知原因後關閉連線，並且不再算在聊天室人數內
-function refuse(peer: Peer, code: string, text: string) {
+function refuse(peer: Peer, code: ServerError['code'], text: string) {
   hidden.add(peer.id)
   sendError(peer, code, text)
   peer.close(4001, code)
@@ -173,10 +175,15 @@ export default defineWebSocketHandler({
 
     // 只接受字串，避免異常格式讓其他人的畫面出錯
     if (data?.type !== 'chat' || typeof data.text !== 'string') return
+    const text = data.text.slice(0, 500)
+    if (hasProfanity(text)) {
+      sendError(peer, 'language_blocked', CHAT_LANGUAGE_NOTICE)
+      return
+    }
     broadcast([peer, ...othersOf(peer)], {
       type: 'chat',
       user: identityOf(peer).name,
-      text: data.text.slice(0, 500),
+      text,
       peerId: peer.id,
       time: Date.now()
     })
