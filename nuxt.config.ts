@@ -32,6 +32,10 @@ export default defineNuxtConfig({
       nodeCompat: true,
       wrangler: {
         name: 'pulse-chat',
+        // 正式網址只用自訂網域，部署時會自動建立 DNS 紀錄與憑證
+        routes: [{ pattern: 'chat.viccjiang.com', custom_domain: true }],
+        workers_dev: false,
+        preview_urls: false,
         durable_objects: {
           bindings: [{ name: '$DurableObject', class_name: '$DurableObject' }]
         },
