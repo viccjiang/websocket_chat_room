@@ -83,21 +83,14 @@ shared/utils/                  # 前後端共用規則
 tests/e2e/                     # Playwright 測試（聊天流程、安全性）
 ```
 
-## 技術細節
+## 技術重點
 
-- **WebSocket endpoint**：`ws://localhost:3000/_ws`（HTTPS 時自動升級為 `wss://`）
-- **啟用方式**：`nuxt.config.ts` 中的 `nitro.experimental.websocket: true`
-- **訊息協議**：JSON，型別定義集中於 `app/types/chat.ts`
-  - 連線網址：`/_ws?name=<暱稱>&client=<瀏覽器識別碼>`，暱稱以連線時的為準，訊息內不再帶暱稱
-  - Client → Server：`{ type: 'chat', text }`
-  - Server → Client：`{ type: 'chat' | 'system', user?, text, peerId?, time, online? }`
-  - Server → Client（錯誤）：`{ type: 'error', code: 'rate_limited' | 'language_blocked' | 'flood' | 'room_full' | 'ip_limit' | 'name_taken' | 'name_blocked' | 'replaced', text, time }`
-- **廣播**：Server 透過 crossws 的 `peer.peers` 取得目前連線（**單實例**，不支援多 instance 水平擴展；如需擴展可改用 Redis pub/sub）
-- **限制**：訊息最多 500 字、暱稱最多 20 字；每人 10 秒內最多 10 則，持續洗版會斷線；聊天室上限 100 人，同一個 IP 最多 10 個連線（數值在 `server/routes/_ws.ts` 開頭）
-- **安全**：在線期間暱稱不可重複（大小寫、全形半形視為相同）；只接受同網域網頁連到 `/_ws` 的 WebSocket 連線；單則訊息上限 8 KB；正式版會加上 CSP 等安全標頭（設定在 `nuxt.config.ts`）
-- **隱私**：伺服器不保存聊天紀錄；來源 IP 只用來計算連線數，不會傳給其他使用者。線上版使用 Cloudflare Web Analytics 統計瀏覽量與載入速度，不包含暱稱與聊天內容
-- **不雅字詞**：前後端共用同一套規則，繞過網頁直接送出的訊息或暱稱也會被伺服器擋下
-- **重連**：斷線後自動重試 5 次，仍失敗則顯示提示與「重新連線」按鈕
+- **即時通訊**：瀏覽器與伺服器用 WebSocket 保持連線，有人發言時由伺服器直接推送給所有人，不必反覆詢問有沒有新訊息
+- **斷線重連**：斷線後自動重試，間隔逐次拉長，避免伺服器恢復時一次湧入大量連線；仍然失敗就顯示「重新連線」按鈕
+- **伺服器端檢查**：發言頻率、連線數、暱稱重複與不雅字詞都由伺服器把關，前端的提示只是方便使用者，繞過網頁也無法略過
+- **部署**：線上版使用 Cloudflare Workers，所有人連到同一個 Durable Object，才能互相收到訊息；沒有人發言時會休眠，節省用量
+- **隱私**：伺服器不保存聊天紀錄；線上版使用 Cloudflare Web Analytics 統計瀏覽量與載入速度，不包含暱稱與聊天內容
+- **目前的取捨**：作品以即時通訊為主，所以只有一個聊天室，沒有帳號與歷史訊息
 
 ## 技術棧
 
