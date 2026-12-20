@@ -20,7 +20,8 @@ export interface Client {
   errorCode: () => string | undefined
 }
 
-interface ConnectOptions { path?: string; origin?: string; client?: string }
+// ip：模擬代理伺服器或 Cloudflare 告知的來源位址
+interface ConnectOptions { path?: string; origin?: string; client?: string; ip?: string }
 
 // 完全不遵守協定的連線：不理會關閉要求，也可以送出任意標頭
 export interface HostileClient {
@@ -39,10 +40,11 @@ export const test = base.extend<{
   // 不透過畫面、直接連到伺服器的使用者；連線被拒絕時會丟出例外
   connect: async ({ baseURL }, use) => {
     const opened: WebSocket[] = []
-    await use(async (name, { path = '/_ws', origin, client = `client-${++clientCount}` } = {}) => {
+    await use(async (name, { path = '/_ws', origin, client = `client-${++clientCount}`, ip } = {}) => {
       const url = `${baseURL!.replace('http', 'ws')}${path}?${new URLSearchParams({ name, client })}`
+      const headers = { ...(origin && { Origin: origin }), ...(ip && { 'X-Forwarded-For': ip, 'CF-Connecting-IP': ip.split(',').at(-1)!.trim() }) }
       // Node 的 WebSocket 可以自訂標頭，瀏覽器的型別定義沒有這個參數
-      const ws = new WebSocket(url, (origin ? { headers: { Origin: origin } } : undefined) as never)
+      const ws = new WebSocket(url, { headers } as never)
       ws.binaryType = 'arraybuffer'
       opened.push(ws)
       const messages: ServerMessage[] = []

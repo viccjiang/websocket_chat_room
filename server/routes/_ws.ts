@@ -2,9 +2,11 @@
 import { defineWebSocketHandler } from 'h3'
 import type { Peer, Message } from 'crossws'
 import { cleanName, nameKey } from '#shared/utils/name'
+import { clientIp } from '../utils/ip'
 import { MAX_PAYLOAD } from '../utils/limits'
 
 const MAX_PEERS = 100 // 聊天室人數上限
+const MAX_PEERS_PER_IP = 10 // 同一個 IP 的同時連線數上限；公司或學校可能多人共用一個 IP，不宜太低
 const RATE_WINDOW = 10_000 // 發言頻率的計算區間（毫秒）
 const MAX_MESSAGES = 10 // 區間內最多可發言幾則
 const MAX_DROPPED = 20 // 區間內被擋下幾則就斷線
@@ -20,6 +22,21 @@ const hidden = new Set<string>() // 已拒絕或被取代、正在關閉的連�
 // 後者在休眠清空記憶體後仍然有效
 function isActive(peer: Peer): boolean {
   return !hidden.has(peer.id) && peer.websocket.readyState === 1
+}
+
+// 來源 IP 存在連線本身；Cloudflare 休眠後會清空記憶體，只有 attachment 會保留
+interface IpStore { ip?: string; serializeAttachment?: (data: unknown) => void; deserializeAttachment?: () => { ip?: string } | null }
+const ipStoreOf = (peer: Peer) => (peer as unknown as { _internal: { ws: IpStore } })._internal.ws
+
+function saveIp(peer: Peer, ip: string) {
+  const ws = ipStoreOf(peer)
+  if (ws.serializeAttachment) ws.serializeAttachment({ ...ws.deserializeAttachment?.(), ip })
+  else ws.ip = ip
+}
+
+function ipOf(peer: Peer): string {
+  const ws = ipStoreOf(peer)
+  return (ws.deserializeAttachment ? ws.deserializeAttachment()?.ip : ws.ip) ?? ''
 }
 
 // 連線名單每次都向平台取得，不自行保存，休眠喚醒後才不會失效
@@ -121,6 +138,13 @@ export default defineWebSocketHandler({
       refuse(peer, 'room_full', `聊天室已滿（上限 ${MAX_PEERS} 人），請稍後再試。`)
       return
     }
+
+    const ip = clientIp(peer)
+    if (ip && rest.filter(p => ipOf(p) === ip).length >= MAX_PEERS_PER_IP) {
+      refuse(peer, 'ip_limit', `同一個網路的連線數已達上限（${MAX_PEERS_PER_IP} 個），請先關閉其他分頁再試。`)
+      return
+    }
+    saveIp(peer, ip)
 
     const all = [peer, ...rest]
     broadcast(all, {
