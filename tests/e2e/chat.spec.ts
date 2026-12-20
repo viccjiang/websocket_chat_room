@@ -23,6 +23,35 @@ test('兩個人可以互相聊天，頁面沒有任何錯誤', async ({ page, br
   expect(errors).toEqual([])
 })
 
+test('不雅字詞顯示提示並保留草稿，改成一般詞彙即可送出', async ({ page, connect }) => {
+  const listener = await connect('Listener')
+  await join(page, 'Writer')
+  await expectConnected(page)
+  const draft = page.getByPlaceholder('傳訊息到')
+  const submit = page.getByRole('button', { name: '送出' })
+  for (const text of ['他媽的', '操你妈', '幹！', '這是ＦｕＣＫ！', '王八\u200b蛋']) {
+    await draft.fill(text)
+    await expect(submit).toBeDisabled()
+    await draft.press('Enter')
+    await expect(draft).toHaveValue(text)
+    await expect(draft).toHaveAccessibleDescription('訊息含有不雅字詞，請修改後再送出。')
+  }
+  const allowed = '幹部把蘑菇 shiitake 寄到 Scunthorpe。'
+  await say(page, allowed)
+  await expect(bubble(page, allowed)).toBeVisible()
+  await expect.poll(() => listener.messages.filter(m => m.type === 'chat').map(m => m.text)).toEqual([allowed])
+})
+
+test('伺服器拒絕不雅訊息後，同一條連線可以繼續發言', async ({ connect }) => {
+  const listener = await connect('Listener')
+  const writer = await connect('Writer')
+  writer.say('王八蛋')
+  await expect.poll(writer.errorCode).toBe('language_blocked')
+  writer.say('大家好')
+  await expect.poll(() => listener.messages.filter(m => m.type === 'chat').map(m => m.text)).toEqual(['大家好'])
+  expect(listener.errorCode()).toBeUndefined()
+})
+
 test('暱稱已有人使用時，回到登入畫面並可以改名', async ({ page, connect }) => {
   await connect('Vic')
   await join(page, 'Vic')

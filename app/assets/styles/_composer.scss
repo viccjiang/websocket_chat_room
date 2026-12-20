@@ -74,6 +74,13 @@
     }
   }
 
+  .language-notice:not(:empty) {
+    margin: 6px 0 0;
+    padding: 0 4px;
+    color: #942e2e;
+    font-size: 13px;
+  }
+
   .hint {
     margin-top: 6px;
     font-size: 11px;

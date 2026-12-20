@@ -3,6 +3,7 @@ import { ref, nextTick, watch, computed } from 'vue'
 import type { ChatMessage, ChatNotice } from '../types/chat'
 import { formatTime } from '../utils/formatTime'
 import { initials, avatarColor } from '../utils/avatar'
+import { CHAT_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
 
 const props = defineProps<{
   username: string
@@ -19,6 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const input = ref('')
+const hasBlockedWords = computed(() => hasProfanity(input.value))
 const listRef = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 
@@ -29,7 +31,7 @@ function scrollToBottom() {
 }
 
 function handleSend() {
-  if (!input.value.trim()) return
+  if (!props.connected || !input.value.trim() || hasBlockedWords.value) return
   emit('send', input.value)
   input.value = ''
   autoResize()
@@ -154,6 +156,8 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
           ref="textareaRef"
           v-model="input"
           :disabled="!connected"
+          :aria-invalid="hasBlockedWords"
+          :aria-describedby="hasBlockedWords ? 'chat-language-notice' : undefined"
           :placeholder="`傳訊息到 #${channel}`"
           rows="1"
           maxlength="500"
@@ -168,13 +172,14 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
           </div>
           <button
             class="send"
-            :disabled="!connected || !input.trim()"
+            :disabled="!connected || !input.trim() || hasBlockedWords"
             @click="handleSend"
           >
             送出
           </button>
         </div>
       </div>
+      <div id="chat-language-notice" class="language-notice" aria-live="polite">{{ hasBlockedWords ? CHAT_LANGUAGE_NOTICE : '' }}</div>
       <div class="hint">
         <kbd>Enter</kbd> 送出 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 換行
       </div>
