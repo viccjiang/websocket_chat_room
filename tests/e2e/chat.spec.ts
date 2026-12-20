@@ -1,0 +1,115 @@
+import type { WebSocketRoute } from '@playwright/test'
+import { bubble, expect, expectConnected, join, notice, say, submitName, test } from './helpers'
+
+test('兩個人可以互相聊天，頁面沒有任何錯誤', async ({ page, browser }) => {
+  const errors: string[] = []
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', e => errors.push(e.message))
+  const other = await (await browser.newContext()).newPage()
+
+  await join(page, 'Alice')
+  await expectConnected(page)
+  await join(other, 'Bob')
+  await expect(page.getByText('2 online')).toBeVisible()
+
+  await say(page, '你好，我是 Alice')
+  await expect(bubble(other, '你好，我是 Alice')).toBeVisible()
+  await expect(other.locator('.message .name')).toHaveText('Alice')
+  await expect(page.locator('.message.mine .name')).toHaveText('你')
+  await expect(notice(page)).toBeHidden()
+
+  await other.context().close()
+  await expect(page.getByText('1 online')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('暱稱已有人使用時，回到登入畫面並可以改名', async ({ page, connect }) => {
+  await connect('Vic')
+  await join(page, 'Vic')
+  await expect(page.getByRole('alert')).toContainText('這個暱稱已經有人使用')
+  await expect(page.getByLabel('顯示名稱')).toHaveValue('Vic')
+
+  await submitName(page, 'Vic2')
+  await expectConnected(page)
+})
+
+test('發言太快時提示使用者，多的訊息不會送出', async ({ page, connect }) => {
+  const other = await connect('Listener')
+  await join(page, 'Speedy')
+  await expectConnected(page)
+  for (let i = 1; i <= 11; i++) await say(page, `第 ${i} 則`)
+
+  await expect(notice(page)).toContainText('發言太快了')
+  await expect(page.locator('.bubble')).toHaveCount(10)
+  expect(other.messages.filter(m => m.type === 'chat')).toHaveLength(10)
+})
+
+test('斷線後自動重連，暱稱和聊天內容都保留', async ({ page }) => {
+  let connection: WebSocketRoute | undefined
+  await page.routeWebSocket(/\/_ws/, (ws) => {
+    connection = ws
+    ws.connectToServer()
+  })
+  await join(page, 'Rejoiner')
+  await expectConnected(page)
+  await say(page, '斷線前')
+  await expect(bubble(page, '斷線前')).toBeVisible()
+
+  await connection!.close()
+  await expect(notice(page)).toContainText('正在重新連線')
+  await expectConnected(page)
+  await expect(notice(page)).toBeHidden()
+  await say(page, '重連後')
+  await expect(page.locator('.message.mine .bubble')).toHaveText(['斷線前', '重連後'])
+})
+
+test('一直連不上時，顯示聊天室暫時無法使用並可手動重連', async ({ page }) => {
+  let available = false
+  await page.routeWebSocket(/\/_ws/, (ws) => {
+    if (available) ws.connectToServer()
+    else void ws.close()
+  })
+  await page.clock.install()
+  await join(page, 'Waiter')
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await expect(notice(page)).toContainText(`第 ${attempt} 次，共 5 次`)
+    await page.clock.fastForward(17_000)
+  }
+  await expect(notice(page)).toContainText('聊天室暫時無法使用')
+
+  available = true
+  await page.getByRole('button', { name: '重新連線' }).click()
+  await expectConnected(page)
+})
+
+test('聊天室額滿時說明原因，有空位後可以加入', async ({ page, connect }) => {
+  const guests = await Promise.all(Array.from({ length: 100 }, (_, i) => connect(`Guest ${i}`)))
+  await join(page, 'Latecomer')
+  await expect(notice(page)).toContainText('聊天室已滿（上限 100 人）')
+
+  guests[0]!.ws.close()
+  await expect.poll(() => guests[1]!.messages.at(-1)?.online).toBe(99)
+  await page.getByRole('button', { name: '重新連線' }).click()
+  await expectConnected(page)
+})
+
+test('同一個瀏覽器開第二個分頁用相同暱稱，會取代第一個', async ({ page, context }) => {
+  await join(page, 'TwoTabs')
+  await expectConnected(page)
+  const second = await context.newPage()
+  await join(second, 'TwoTabs')
+  await expectConnected(second)
+  await expect(notice(page)).toContainText('你已在其他分頁用同一個暱稱登入')
+  await expect(second.getByText('1 online')).toBeVisible()
+})
+
+test.describe('手機', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('側邊欄隱藏，聊天畫面佔滿寬度', async ({ page }) => {
+    await join(page, 'Mobile')
+    await expectConnected(page)
+    await expect(page.locator('.sidebar')).toBeHidden()
+    expect((await page.locator('.chat').boundingBox())?.width).toBe(375)
+  })
+})

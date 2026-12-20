@@ -6,11 +6,17 @@ node_modules
 .output
 .data
 dist
+.wrangler
+
+# Playwright
+test-results
+playwright-report
 
 # Environment variables
 .env
 .env.*
 !.env.example
+.dev.vars*
 
 # Logs
 *.log

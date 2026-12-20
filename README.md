@@ -9,11 +9,14 @@
 - 💬 多頻道側邊欄（#general / #random / #engineering / #design）
 - 👤 私訊清單、使用者頭像（依暱稱產生色塊與縮寫）
 - 🟢 連線狀態指示（在線 / 離線）
+- 🔁 斷線自動重連，並顯示連線失敗、發言太快、聊天室已滿等提示
 - 📱 原生 CSS 響應式版面
 
 > 目前頻道與私訊清單為前端展示用的靜態資料，訊息實際仍透過單一 WebSocket 廣播。
 
 ## 啟動
+
+需要 Node.js 24.24.0 以上的 24.x 版（見 `.nvmrc`）。
 
 ```bash
 npm install
@@ -25,8 +28,12 @@ npm run dev
 ### 其他指令
 
 ```bash
-npm run build      # 產生正式 build
-npm run preview    # 預覽正式 build
+npm run build              # 產生正式 build（Node 主機）
+npm run build:cloudflare   # 產生正式 build（Cloudflare Workers + Durable Objects）
+npm run preview            # 預覽正式 build
+npm start                  # 啟動正式 build（Node 主機）
+npm run test:e2e           # 對最近一次 build 的版本跑 Playwright 測試
+                           # 第一次要先執行 npx playwright install chromium
 ```
 
 ## 專案結構
@@ -66,10 +73,14 @@ server/
 - **WebSocket endpoint**：`ws://localhost:3000/_ws`（HTTPS 時自動升級為 `wss://`）
 - **啟用方式**：`nuxt.config.ts` 中的 `nitro.experimental.websocket: true`
 - **訊息協議**：JSON，型別定義集中於 `app/types/chat.ts`
-  - Client → Server：`{ type: 'chat', user, text }`
+  - 連線網址：`/_ws?name=<暱稱>&client=<瀏覽器識別碼>`，暱稱以連線時的為準，訊息內不再帶暱稱
+  - Client → Server：`{ type: 'chat', text }`
   - Server → Client：`{ type: 'chat' | 'system', user?, text, peerId?, time, online? }`
-- **廣播**：Server 以記憶體 `Set<Peer>` 保存連線（**單實例**，不支援多 instance 水平擴展；如需擴展可改用 Redis pub/sub）
-- **安全**：訊息內容在 server 端會截斷到 500 字
+  - Server → Client（錯誤）：`{ type: 'error', code: 'rate_limited' | 'flood' | 'room_full' | 'name_taken' | 'replaced', text, time }`
+- **廣播**：Server 透過 crossws 的 `peer.peers` 取得目前連線（**單實例**，不支援多 instance 水平擴展；如需擴展可改用 Redis pub/sub）
+- **限制**：訊息最多 500 字、暱稱最多 20 字；每人 10 秒內最多 10 則，持續洗版會斷線；聊天室上限 100 人（數值在 `server/routes/_ws.ts` 開頭）
+- **安全**：在線期間暱稱不可重複（大小寫、全形半形視為相同）；只接受同網域網頁連到 `/_ws` 的 WebSocket 連線；單則訊息上限 8 KB；正式版會加上 CSP 等安全標頭（設定在 `nuxt.config.ts`）
+- **重連**：斷線後自動重試 5 次，仍失敗則顯示提示與「重新連線」按鈕
 
 ## 技術棧
 
@@ -77,3 +88,11 @@ server/
 - [Vue 3.5](https://vuejs.org)
 - [crossws](https://github.com/unjs/crossws) — Nitro WebSocket 層
 - Sass（原生 CSS 變數 + SCSS `@use` 模組化）
+
+## 開發流程
+
+1. 開 issue，從 `main` 開分支改動
+2. Node 與 Cloudflare 兩種版本都 build，並通過 `npm run test:e2e`
+3. 發 PR，CI（套件漏洞檢查與兩種版本的 e2e 測試）全部通過才能 merge
+
+commit、push、merge 之前都要各檢查一次：沒有金鑰、個資或本機路徑，也沒有帶來新的安全漏洞。

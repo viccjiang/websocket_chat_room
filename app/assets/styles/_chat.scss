@@ -73,6 +73,39 @@
   }
 }
 
+// ===== 連線與錯誤提示 =====
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  border-left: 4px solid var(--warning);
+  background: #fef6e7;
+  flex-shrink: 0;
+
+  &.error {
+    border-left-color: var(--danger);
+    background: #fdeeee;
+  }
+
+  button {
+    @include btn-reset;
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--brand);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+
+    &:hover { background: var(--brand-hover); }
+  }
+}
+
 .message-list {
   flex: 1;
   overflow-y: auto;

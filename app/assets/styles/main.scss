@@ -1,9 +1,9 @@
 // ===== Entry point =====
-// 順序：tokens → reset → layout → 各區塊
+// 順序：tokens → reset → 各區塊 → layout（響應式規則要放最後，才能覆蓋各區塊的樣式）
 @use 'tokens';
 @use 'reset';
-@use 'layout';
 @use 'onboarding';
 @use 'sidebar';
 @use 'chat';
 @use 'composer';
+@use 'layout';
