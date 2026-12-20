@@ -3,6 +3,8 @@ import { bubble, chat, expect, expectConnected, join, test } from './helpers'
 test('正式版帶有安全標頭', async ({ request }) => {
   const headers = (await request.get('/')).headers()
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  // 外部程式只允許 Cloudflare 的流量統計，多開放來源時要在這裡一併確認
+  expect(headers['content-security-policy']).toContain("script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com/beacon.min.js/;")
   expect(headers['x-frame-options']).toBe('DENY')
   expect(headers['x-content-type-options']).toBe('nosniff')
   expect(headers['referrer-policy']).toBe('same-origin')
