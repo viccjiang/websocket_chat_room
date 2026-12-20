@@ -79,11 +79,42 @@ test('Host 標頭格式錯誤的連線不會害其他人進不來', async ({ con
   await expect.poll(() => newcomer.messages.some(m => m.online)).toBe(true)
 })
 
+test('同一個 IP 最多 10 個連線，偽造標頭也無法繞過', async ({ connect }) => {
+  const ip = '203.0.113.7'
+  const guests = await Promise.all(Array.from({ length: 10 }, (_, i) => connect(`Guest ${i}`, { ip })))
+  await expect.poll(() => guests.every(g => g.messages.length > 0)).toBe(true)
+
+  for (const sameIp of [ip, `198.51.100.9, ${ip}`, `::ffff:${ip}`]) {
+    const extra = await connect('Extra', { ip: sameIp })
+    await expect.poll(extra.errorCode, { message: sameIp }).toBe('ip_limit')
+  }
+  const other = await connect('Other', { ip: '203.0.113.8' })
+  await expect.poll(() => other.messages.at(-1)?.online).toBe(11)
+  expect(JSON.stringify([...guests, other].map(c => c.messages))).not.toContain('203.0.113')
+
+  guests[0]!.ws.close()
+  await expect.poll(() => other.messages.at(-1)?.online).toBe(10)
+  const next = await connect('Next', { ip })
+  await expect.poll(() => next.messages.at(-1)?.online).toBe(11)
+})
+
+test('同一段 IPv6 /64 視為同一個來源', async ({ connect }) => {
+  const guests = await Promise.all(Array.from({ length: 10 }, (_, i) => connect(`Guest ${i}`, { ip: `2001:db8:0:1::${i + 1}` })))
+  await expect.poll(() => guests.every(g => g.messages.length > 0)).toBe(true)
+  const extra = await connect('Extra', { ip: '2001:0DB8:0000:0001:aaaa:bbbb:cccc:dddd' })
+  await expect.poll(extra.errorCode).toBe('ip_limit')
+  const other = await connect('Other', { ip: '2001:db8:0:2::1' })
+  await expect.poll(() => other.messages.at(-1)?.online).toBe(11)
+})
+
 test('閒置休眠後仍能聊天，被拒絕的冒名者不能發言也看不到訊息', async ({ connect, connectHostile }) => {
   test.setTimeout(60_000)
   const [alice, bob] = [await connect('Alice'), await connect('Bob')]
   const impostor = await connectHostile('/_ws?name=Alice&client=evil')
   await expect.poll(impostor.received).toContain('name_taken')
+  const ip = '203.0.113.7'
+  const guests = await Promise.all(Array.from({ length: 10 }, (_, i) => connect(`Guest ${i}`, { ip })))
+  await expect.poll(() => guests.every(g => g.messages.length > 0)).toBe(true)
 
   await new Promise(resolve => setTimeout(resolve, 20_000)) // Cloudflare 閒置 10 秒後才會休眠
   impostor.send(chat('我是假的 Alice'))
@@ -93,4 +124,7 @@ test('閒置休眠後仍能聊天，被拒絕的冒名者不能發言也看不�
   await expect.poll(() => alice.heard('回覆')?.user).toBe('Bob')
   expect(bob.heard('我是假的 Alice')).toBeUndefined()
   expect(impostor.received()).not.toContain('休眠後的訊息')
+
+  const extra = await connect('Extra', { ip })
+  await expect.poll(extra.errorCode, { message: 'IP 限制在休眠後仍有效' }).toBe('ip_limit')
 })

@@ -76,10 +76,11 @@ server/
   - 連線網址：`/_ws?name=<暱稱>&client=<瀏覽器識別碼>`，暱稱以連線時的為準，訊息內不再帶暱稱
   - Client → Server：`{ type: 'chat', text }`
   - Server → Client：`{ type: 'chat' | 'system', user?, text, peerId?, time, online? }`
-  - Server → Client（錯誤）：`{ type: 'error', code: 'rate_limited' | 'flood' | 'room_full' | 'name_taken' | 'replaced', text, time }`
+  - Server → Client（錯誤）：`{ type: 'error', code: 'rate_limited' | 'flood' | 'room_full' | 'ip_limit' | 'name_taken' | 'replaced', text, time }`
 - **廣播**：Server 透過 crossws 的 `peer.peers` 取得目前連線（**單實例**，不支援多 instance 水平擴展；如需擴展可改用 Redis pub/sub）
-- **限制**：訊息最多 500 字、暱稱最多 20 字；每人 10 秒內最多 10 則，持續洗版會斷線；聊天室上限 100 人（數值在 `server/routes/_ws.ts` 開頭）
+- **限制**：訊息最多 500 字、暱稱最多 20 字；每人 10 秒內最多 10 則，持續洗版會斷線；聊天室上限 100 人，同一個 IP 最多 10 個連線（數值在 `server/routes/_ws.ts` 開頭）
 - **安全**：在線期間暱稱不可重複（大小寫、全形半形視為相同）；只接受同網域網頁連到 `/_ws` 的 WebSocket 連線；單則訊息上限 8 KB；正式版會加上 CSP 等安全標頭（設定在 `nuxt.config.ts`）
+- **來源 IP**：Cloudflare 使用 `CF-Connecting-IP`；Node 主機使用實際連線位址，前面有內部代理伺服器時改用 `X-Forwarded-For` 的最後一筆。IP 只用來計算連線數，不會傳給其他使用者
 - **重連**：斷線後自動重試 5 次，仍失敗則顯示提示與「重新連線」按鈕
 
 ## 技術棧
