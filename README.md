@@ -2,6 +2,8 @@
 
 使用 Nuxt 4 + Nitro 內建 WebSocket（crossws）打造的即時聊天 demo，UI 參考 Slack / Discord 的工作區風格。
 
+**線上體驗：<https://chat.viccjiang.com>**
+
 ## 功能
 
 - 🔌 即時雙向通訊（WebSocket 廣播）
@@ -10,6 +12,8 @@
 - 👤 私訊清單、使用者頭像（依暱稱產生色塊與縮寫）
 - 🟢 連線狀態指示（在線 / 離線）
 - 🔁 斷線自動重連，並顯示連線失敗、發言太快、聊天室已滿等提示
+- 🧹 過濾不雅字詞，送出前提示修改並保留草稿
+- 🛡️ 限制發言頻率與連線數，在線期間暱稱不可重複
 - 📱 原生 CSS 響應式版面
 
 > 目前頻道與私訊清單為前端展示用的靜態資料，訊息實際仍透過單一 WebSocket 廣播。
@@ -64,8 +68,19 @@ app/
    └─ _composer.scss          # 輸入框 + toolbar
 
 server/
-└─ routes/
-   └─ _ws.ts                   # WebSocket handler，伺服器端廣播
+├─ routes/
+│  └─ _ws.ts                   # WebSocket handler，伺服器端驗證與廣播
+├─ plugins/
+│  └─ websocket-guard.ts       # WebSocket 連線的前置檢查
+└─ utils/
+   ├─ ip.ts                    # 來源判斷，用於連線數限制
+   └─ limits.ts                # 訊息大小上限
+
+shared/utils/                  # 前後端共用規則
+├─ name.ts                     # 暱稱整理與比對
+└─ chat-language.ts            # 不雅字詞過濾
+
+tests/e2e/                     # Playwright 測試（聊天流程、安全性）
 ```
 
 ## 技術細節
@@ -80,12 +95,9 @@ server/
 - **廣播**：Server 透過 crossws 的 `peer.peers` 取得目前連線（**單實例**，不支援多 instance 水平擴展；如需擴展可改用 Redis pub/sub）
 - **限制**：訊息最多 500 字、暱稱最多 20 字；每人 10 秒內最多 10 則，持續洗版會斷線；聊天室上限 100 人，同一個 IP 最多 10 個連線（數值在 `server/routes/_ws.ts` 開頭）
 - **安全**：在線期間暱稱不可重複（大小寫、全形半形視為相同）；只接受同網域網頁連到 `/_ws` 的 WebSocket 連線；單則訊息上限 8 KB；正式版會加上 CSP 等安全標頭（設定在 `nuxt.config.ts`）
-- **來源 IP**：Cloudflare 使用 `CF-Connecting-IP`；Node 主機使用實際連線位址，前面有內部代理伺服器時改用 `X-Forwarded-For` 的最後一筆。IP 只用來計算連線數，不會傳給其他使用者
+- **隱私**：伺服器不保存聊天紀錄；來源 IP 只用來計算連線數，不會傳給其他使用者
+- **不雅字詞**：前後端共用同一套規則，繞過網頁直接送出的訊息也會被伺服器擋下
 - **重連**：斷線後自動重試 5 次，仍失敗則顯示提示與「重新連線」按鈕
-
-## 正式網址
-
-[開啟 Pulse 聊天室](https://chat.viccjiang.com)
 
 ## 技術棧
 
@@ -93,6 +105,8 @@ server/
 - [Vue 3.5](https://vuejs.org)
 - [crossws](https://github.com/unjs/crossws) — Nitro WebSocket 層
 - Sass（原生 CSS 變數 + SCSS `@use` 模組化）
+- [Cloudflare Workers](https://workers.cloudflare.com) + Durable Objects — 線上版執行環境
+- [Playwright](https://playwright.dev) + GitHub Actions — 自動化測試與 CI
 
 ## 開發流程
 
