@@ -7,16 +7,13 @@
 ## 功能
 
 - 🔌 即時雙向通訊（WebSocket 廣播）
-- 👥 即時在線人數、加入／離開系統訊息
-- 💬 多頻道側邊欄（#general / #random / #engineering / #design）
-- 👤 私訊清單、使用者頭像（依暱稱產生色塊與縮寫）
+- 👥 即時在線成員名單與人數，有人加入或離開時立刻更新
+- 👤 使用者頭像（依暱稱產生色塊與縮寫）
 - 🟢 連線狀態指示（在線 / 離線）
 - 🔁 斷線自動重連，並顯示連線失敗、發言太快、聊天室已滿等提示
 - 🧹 過濾訊息與暱稱的不雅字詞，送出前提示修改並保留草稿
 - 🛡️ 限制發言頻率與連線數，在線期間暱稱不可重複
 - 📱 原生 CSS 響應式版面
-
-> 目前頻道與私訊清單為前端展示用的靜態資料，訊息實際仍透過單一 WebSocket 廣播。
 
 ## 啟動
 
@@ -47,7 +44,7 @@ app/
 ├─ app.vue                     # 進入點，組合 LoginCard / Sidebar / ChatRoom
 ├─ components/
 │  ├─ LoginCard.vue            # 登入暱稱卡片
-│  ├─ Sidebar.vue              # 工作區側邊欄（頻道、私訊、個人狀態）
+│  ├─ Sidebar.vue              # 側邊欄（在線成員、個人狀態）
 │  └─ ChatRoom.vue             # 聊天主畫面與輸入框
 ├─ composables/
 │  └─ useChat.ts               # WebSocket 狀態中樞（connect / send / leave）

@@ -117,12 +117,6 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
       </div>
 
       <template v-else>
-        <div class="day-divider">
-          <div class="line"></div>
-          <div class="label">今天</div>
-          <div class="line"></div>
-        </div>
-
         <template v-for="(item, i) in rendered" :key="i">
           <div v-if="item.kind === 'system'" class="system-msg">
             {{ item.msg.text }}
@@ -165,11 +159,6 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
           @keydown="onKeydown"
         />
         <div class="toolbar">
-          <div class="tools">
-            <button class="tool" title="附件">+</button>
-            <button class="tool" title="表情">☺</button>
-            <button class="tool" title="提及">@</button>
-          </div>
           <button
             class="send"
             :disabled="!connected || !input.trim() || hasBlockedWords"

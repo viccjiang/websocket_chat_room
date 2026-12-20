@@ -23,6 +23,23 @@ test('兩個人可以互相聊天，頁面沒有任何錯誤', async ({ page, br
   expect(errors).toEqual([])
 })
 
+test('在線成員名單隨著有人加入和離開即時更新', async ({ page, connect }) => {
+  const first = await connect('Zoe')
+  await join(page, 'Mia')
+  const members = page.getByRole('list', { name: '在線成員' }).getByRole('listitem')
+  await expect(members).toHaveText(['Mia（你）', 'Zoe'])
+
+  const second = await connect('Amy')
+  await expect(members).toHaveText(['Mia（你）', 'Amy', 'Zoe'])
+  // 名單只有暱稱，不包含瀏覽器識別碼等其他資料
+  await expect.poll(() => second.messages[0]?.members?.toSorted()).toEqual(['Amy', 'Mia', 'Zoe'])
+
+  first.ws.close()
+  await expect(members).toHaveText(['Mia（你）', 'Amy'])
+  // 畫面上的按鈕都要有作用，不放只有外觀的按鈕
+  await expect(page.getByRole('button')).toHaveText(['⎋', '送出'])
+})
+
 test('不雅字詞顯示提示並保留草稿，改成一般詞彙即可送出', async ({ page, connect }) => {
   const listener = await connect('Listener')
   await join(page, 'Writer')

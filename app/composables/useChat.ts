@@ -26,6 +26,7 @@ export function useChat() {
   const joined = ref(false)
   const connected = ref(false)
   const online = ref(0)
+  const members = ref<string[]>([])
   const messages = ref<ChatMessage[]>([])
   const notice = ref<ChatNotice | null>(null)
   const joinError = ref('')
@@ -75,6 +76,7 @@ export function useChat() {
       if (!noticeTimer) setNotice(null)
       messages.value.push(data)
       if (typeof data.online === 'number') online.value = data.online
+      if (data.members) members.value = data.members
     }
 
     // 連線失敗時瀏覽器也會觸發 close，所以統一在這裡處理
@@ -102,6 +104,7 @@ export function useChat() {
     setNotice(null)
     connected.value = false
     online.value = 0
+    members.value = []
     const socket = ws
     ws = null // 先清掉，onclose 才不會當成意外斷線而重連
     socket?.close()
@@ -160,5 +163,5 @@ export function useChat() {
 
   onBeforeUnmount(disconnect)
 
-  return { username, joined, connected, online, messages, notice, joinError, join, send, retry, leave }
+  return { username, joined, connected, online, members, messages, notice, joinError, join, send, retry, leave }
 }

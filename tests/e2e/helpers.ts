@@ -10,6 +10,7 @@ export interface ServerMessage {
   user?: string
   text: string
   online?: number
+  members?: string[]
 }
 
 export interface Client {

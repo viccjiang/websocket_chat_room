@@ -1,27 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { initials, avatarColor } from '../utils/avatar'
 
-defineProps<{
+const props = defineProps<{
   username: string
   connected: boolean
   online: number
-  activeChannel: string
+  members: string[]
+  channel: string
 }>()
 
 const emit = defineEmits<{ (e: 'leave'): void }>()
 
-const channels = [
-  { id: 'general', name: 'general', badge: 0 },
-  { id: 'random', name: 'random', badge: 0 },
-  { id: 'engineering', name: 'engineering', badge: 3 },
-  { id: 'design', name: 'design', badge: 0 }
-]
-
-const dms = [
-  { id: 'alice', name: 'Alice Chen', online: true },
-  { id: 'bob', name: 'Bob Wang', online: false },
-  { id: 'carol', name: 'Carol Lin', online: true }
-]
+// 自己排在最前面，其他人依名稱排序
+const others = computed(() => props.members
+  .filter(name => name !== props.username)
+  .sort((a, b) => a.localeCompare(b, 'zh-Hant')))
 </script>
 
 <template>
@@ -30,39 +24,33 @@ const dms = [
       <div class="logo">P</div>
       <div class="info">
         <div class="name">Pulse Workspace</div>
-        <div class="plan">Team · Free</div>
+        <div class="plan">即時聊天室</div>
       </div>
     </div>
 
-    <nav class="nav">
+    <div class="nav">
       <div class="section">
-        <div class="section-title">
-          <span>頻道</span>
-          <button class="add" title="新增頻道">+</button>
-        </div>
-        <button
-          v-for="c in channels"
-          :key="c.id"
-          class="item"
-          :class="{ active: c.id === activeChannel }"
-        >
+        <div class="section-title">頻道</div>
+        <div class="item active">
           <span class="hash">#</span>
-          <span class="label">{{ c.name }}</span>
-          <span v-if="c.badge > 0" class="badge">{{ c.badge }}</span>
-        </button>
+          <span class="label">{{ channel }}</span>
+        </div>
       </div>
 
-      <div class="section">
-        <div class="section-title">
-          <span>私訊</span>
-          <button class="add" title="新增私訊">+</button>
-        </div>
-        <button v-for="d in dms" :key="d.id" class="item">
-          <span class="presence" :class="{ on: d.online }"></span>
-          <span class="label">{{ d.name }}</span>
-        </button>
+      <div v-if="members.length" class="section">
+        <div id="members-title" class="section-title">在線成員 · {{ members.length }}</div>
+        <ul class="members" aria-labelledby="members-title">
+          <li class="item">
+            <span class="presence"></span>
+            <span class="label">{{ username }}（你）</span>
+          </li>
+          <li v-for="name in others" :key="name" class="item">
+            <span class="presence"></span>
+            <span class="label" :title="name">{{ name }}</span>
+          </li>
+        </ul>
       </div>
-    </nav>
+    </div>
 
     <div class="me">
       <div class="avatar" :style="{ background: avatarColor(username) }">
