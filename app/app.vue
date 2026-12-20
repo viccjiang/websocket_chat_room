@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useChat } from './composables/useChat'
 import LoginCard from './components/LoginCard.vue'
 import Sidebar from './components/Sidebar.vue'
 import ChatRoom from './components/ChatRoom.vue'
 
-const { username, joined, connected, online, messages, notice, joinError, join, send, retry, leave } = useChat()
-const activeChannel = ref('general')
+const { username, joined, connected, online, members, messages, notice, joinError, join, send, retry, leave } = useChat()
+const channel = 'general'
 </script>
 
 <template>
@@ -17,7 +16,8 @@ const activeChannel = ref('general')
         :username="username"
         :connected="connected"
         :online="online"
-        :active-channel="activeChannel"
+        :members="members"
+        :channel="channel"
         @leave="leave"
       />
       <ChatRoom
@@ -26,7 +26,7 @@ const activeChannel = ref('general')
         :online="online"
         :messages="messages"
         :notice="notice"
-        :channel="activeChannel"
+        :channel="channel"
         @send="send"
         @retry="retry"
       />

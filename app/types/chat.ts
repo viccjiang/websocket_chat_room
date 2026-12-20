@@ -5,6 +5,7 @@ export interface ChatMessage {
   peerId?: string
   time: number
   online?: number
+  members?: string[] // 目前在線的暱稱，有人進出時由伺服器更新
 }
 
 export interface ServerError {

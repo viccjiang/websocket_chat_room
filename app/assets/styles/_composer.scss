@@ -36,28 +36,9 @@
   .toolbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: 6px 8px;
     border-top: 1px solid var(--border);
-
-    .tools {
-      display: flex;
-      gap: 2px;
-
-      .tool {
-        @include btn-reset;
-        width: 30px;
-        height: 30px;
-        border-radius: 6px;
-        color: var(--text-secondary);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 15px;
-
-        &:hover { background: var(--bg-input); color: var(--text-primary); }
-      }
-    }
 
     .send {
       @include btn-reset;
