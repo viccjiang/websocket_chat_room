@@ -19,12 +19,12 @@ function submit() {
   <div class="onboarding">
     <div class="onboarding-card">
       <div class="brand">
-        <div class="logo">P</div>
+        <img class="logo" src="/logo.svg" alt="">
         <div class="name">Pulse Chat</div>
       </div>
 
       <h1>歡迎回來</h1>
-      <p class="sub">輸入你的顯示名稱即可加入即時團隊對話。</p>
+      <p class="sub">輸入你的顯示名稱即可加入聊天。</p>
 
       <label for="name">顯示名稱</label>
       <input
@@ -40,7 +40,7 @@ function submit() {
       <p v-if="message" id="name-error" class="form-error" role="alert">{{ message }}</p>
 
       <button class="primary" :disabled="!draftName.trim() || hasBlockedWords" @click="submit">
-        進入工作區
+        進入聊天室
       </button>
 
       <div class="foot">由 Nuxt 4 · Vue 3 · WebSocket 驅動</div>

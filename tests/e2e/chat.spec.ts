@@ -1,6 +1,21 @@
 import type { WebSocketRoute } from '@playwright/test'
 import { bubble, expect, expectConnected, join, notice, say, submitName, test } from './helpers'
 
+test('網頁有標題、簡介與圖示', async ({ page, request }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle(/^Pulse Chat/)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant-TW')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /即時聊天室/)
+  // 檢查檔案開頭，避免網址存在但內容其實是網頁
+  for (const [path, start] of [['/logo.svg', '<svg'], ['/favicon.ico', '\0\0\x01\0'], ['/apple-touch-icon.png', '\x89PNG']] as const) {
+    await expect(page.locator(`link[href="${path}"]`), path).toHaveCount(1)
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(200)
+    expect((await response.body()).toString('latin1').startsWith(start), path).toBe(true)
+  }
+  await expect.poll(() => page.locator('img.logo').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+})
+
 test('兩個人可以互相聊天，頁面沒有任何錯誤', async ({ page, browser }) => {
   const errors: string[] = []
   page.on('console', m => m.type() === 'error' && errors.push(m.text()))
@@ -140,7 +155,7 @@ test('不雅暱稱在登入畫面顯示提示，改名後可以加入', async ({
       await field.fill(name)
       await expect(field).toHaveAccessibleDescription('暱稱含有不雅字詞，請換一個。', { timeout: 500 })
     }).toPass()
-    await expect(page.getByRole('button', { name: '進入工作區' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '進入聊天室' })).toBeDisabled()
     await field.press('Enter')
     await expect(field).toHaveValue(name)
   }

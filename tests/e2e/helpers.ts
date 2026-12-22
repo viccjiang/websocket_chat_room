@@ -106,7 +106,7 @@ export async function join(page: Page, name: string) {
 }
 
 export async function submitName(page: Page, name: string) {
-  const button = page.getByRole('button', { name: '進入工作區' })
+  const button = page.getByRole('button', { name: '進入聊天室' })
   // 頁面是靜態檔，要等 Vue 接手後輸入才有作用
   await expect(async () => {
     await page.getByLabel('顯示名稱').fill('')
