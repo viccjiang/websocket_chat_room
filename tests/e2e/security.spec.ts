@@ -10,6 +10,18 @@ test('正式版帶有安全標頭', async ({ request }) => {
   expect(headers['referrer-policy']).toBe('same-origin')
 })
 
+test('靜態檔長時間快取，但找不到的檔案不能被快取', async ({ request }) => {
+  const html = await (await request.get('/')).text()
+  const script = await request.get(html.match(/\/_nuxt\/[\w-]+\.js/)![0])
+  expect(script.status()).toBe(200)
+  expect(script.headers()['cache-control']).toContain('immutable')
+  // 部署切換時可能短暫找不到檔案，被瀏覽器記住的話，畫面會一直沒有樣式
+  const missing = await request.get('/_nuxt/missing.css')
+  expect(missing.status()).toBe(404)
+  expect(missing.headers()['cache-control']).toMatch(/^(no-store|no-cache)$/)
+  expect(missing.headers()['x-content-type-options']).toBe('nosniff')
+})
+
 test('訊息和暱稱裡的 HTML 只會顯示成文字', async ({ page, connect }) => {
   await join(page, 'Reader')
   await expectConnected(page)
