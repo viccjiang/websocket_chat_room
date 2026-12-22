@@ -164,7 +164,7 @@ export default defineWebSocketHandler({
     const all = [peer, ...rest]
     broadcast(all, {
       type: 'system',
-      text: `使用者 ${peer.id.slice(0, 6)} 加入聊天室`,
+      text: `${me.name} 加入聊天室`,
       online: all.length,
       members: all.map(p => identityOf(p).name),
       time: Date.now()
@@ -222,7 +222,7 @@ export default defineWebSocketHandler({
     const others = othersOf(peer)
     broadcast(others, {
       type: 'system',
-      text: `使用者 ${peer.id.slice(0, 6)} 離開聊天室`,
+      text: `${identityOf(peer).name} 離開聊天室`,
       online: others.length,
       members: others.map(p => identityOf(p).name),
       time: Date.now()

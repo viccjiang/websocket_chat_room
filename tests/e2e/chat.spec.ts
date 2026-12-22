@@ -1,5 +1,5 @@
 import type { WebSocketRoute } from '@playwright/test'
-import { bubble, expect, expectConnected, join, notice, say, submitName, test } from './helpers'
+import { expect, expectConnected, join, memberNames, messageText, notice, onlineCount, say, submitName, test } from './helpers'
 
 test('網頁有標題、簡介與圖示', async ({ page, request }) => {
   await page.goto('/')
@@ -25,23 +25,27 @@ test('兩個人可以互相聊天，頁面沒有任何錯誤', async ({ page, br
   await join(page, 'Alice')
   await expectConnected(page)
   await join(other, 'Bob')
-  await expect(page.getByText('2 online')).toBeVisible()
+  await expect(onlineCount(page)).toHaveText('成員 2')
 
   await say(page, '你好，我是 Alice')
-  await expect(bubble(other, '你好，我是 Alice')).toBeVisible()
+  await expect(messageText(other, '你好，我是 Alice')).toBeVisible()
   await expect(other.locator('.message .name')).toHaveText('Alice')
-  await expect(page.locator('.message.mine .name')).toHaveText('你')
+  await expect(page.locator('.message .name')).toHaveText('Alice（你）')
+  await expect(page.locator('.day-separator')).toHaveText('今天')
+  await expect(page.getByText('已連線', { exact: true })).toBeVisible()
+  await expect(page.locator('.system-msg').last()).toContainText('Bob 加入聊天室')
   await expect(notice(page)).toBeHidden()
 
   await other.context().close()
-  await expect(page.getByText('1 online')).toBeVisible()
+  await expect(onlineCount(page)).toHaveText('成員 1')
+  await expect(page.locator('.system-msg').last()).toContainText('Bob 離開聊天室')
   expect(errors).toEqual([])
 })
 
 test('在線成員名單隨著有人加入和離開即時更新', async ({ page, connect }) => {
   const first = await connect('Zoe')
   await join(page, 'Mia')
-  const members = page.getByRole('list', { name: '在線成員' }).getByRole('listitem')
+  const members = memberNames(page)
   await expect(members).toHaveText(['Mia（你）', 'Zoe'])
 
   const second = await connect('Amy')
@@ -52,20 +56,22 @@ test('在線成員名單隨著有人加入和離開即時更新', async ({ page,
   first.ws.close()
   await expect(members).toHaveText(['Mia（你）', 'Amy'])
   // 畫面上的按鈕都要有作用，不放只有外觀的按鈕
-  await expect(page.getByRole('button')).toHaveText(['離開', '送出'])
+  await expect(page.getByRole('button')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: '離開' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '送出' })).toBeVisible()
 })
 
 test('別人打字時顯示正在輸入，送出後消失', async ({ page, browser }) => {
   const other = await (await browser.newContext()).newPage()
   await join(page, 'Alice')
   await join(other, 'Bob')
-  await expect(other.getByText('2 online')).toBeVisible()
+  await expect(onlineCount(other)).toHaveText('成員 2')
 
   await other.getByPlaceholder('傳訊息到').fill('打到一半')
   await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
   await expect(other.getByText('正在輸入')).toBeHidden()
   await other.getByRole('button', { name: '送出' }).click()
-  await expect(bubble(page, '打到一半')).toBeVisible()
+  await expect(messageText(page, '打到一半')).toBeVisible()
   await expect(page.getByText('正在輸入')).toBeHidden()
   await other.getByPlaceholder('傳訊息到').fill('接著打下一則')
   await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
@@ -76,7 +82,7 @@ test('停止打字或離開後，正在輸入的提示會消失', async ({ page,
   await page.clock.install()
   await join(page, 'Alice')
   const [bob, carol] = [await connect('Bob'), await connect('Carol')]
-  await expect(page.getByText('3 online')).toBeVisible()
+  await expect(onlineCount(page)).toHaveText('成員 3')
   bob.send({ type: 'typing' })
   await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
   carol.send({ type: 'typing' })
@@ -92,17 +98,18 @@ test('可以對訊息加上和取消表情回應，雙方同步', async ({ page,
   const other = await (await browser.newContext()).newPage()
   await join(page, 'Alice')
   await join(other, 'Bob')
-  await expect(other.getByText('2 online')).toBeVisible()
+  await expect(onlineCount(other)).toHaveText('成員 2')
   await say(page, '今天上線了')
   await say(page, '另一則')
 
-  const message = other.locator('.message', { has: bubble(other, '今天上線了') })
+  const message = other.locator('.message', { has: messageText(other, '今天上線了') })
   await message.hover()
-  await message.getByRole('button', { name: '加上表情回應' }).click()
-  await other.getByRole('group', { name: '選擇表情' }).getByRole('button', { name: '🎉' }).click()
-  await expect(other.getByRole('group', { name: '選擇表情' })).toBeHidden()
+  const picker = other.getByRole('group', { name: '選擇表情' })
+  await picker.getByRole('button', { name: '🎉' }).click()
+  await other.mouse.move(0, 0)
+  await expect(picker).toBeHidden()
 
-  const mine = page.locator('.message', { has: bubble(page, '今天上線了') }).locator('.reaction')
+  const mine = page.locator('.message', { has: messageText(page, '今天上線了') }).locator('.reaction')
   await expect(mine).toHaveText('🎉 1')
   await expect(mine).toHaveAttribute('aria-pressed', 'false')
   await mine.click()
@@ -115,6 +122,25 @@ test('可以對訊息加上和取消表情回應，雙方同步', async ({ page,
   await mine.click()
   await expect(page.locator('.reaction')).toHaveCount(0)
   await other.context().close()
+})
+
+test('只用鍵盤也能加上表情回應', async ({ page }) => {
+  await join(page, 'Alice')
+  await say(page, '鍵盤測試')
+  await expect(messageText(page, '鍵盤測試')).toBeVisible()
+  const trigger = page.getByRole('button', { name: '加上表情回應' })
+  const picker = page.getByRole('group', { name: '選擇表情' })
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await expect(picker).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.reaction')).toHaveText('👍 1')
+  await expect(trigger).toBeFocused()
 })
 
 test('不雅字詞顯示提示並保留草稿，改成一般詞彙即可送出', async ({ page, connect }) => {
@@ -132,7 +158,7 @@ test('不雅字詞顯示提示並保留草稿，改成一般詞彙即可送出',
   }
   const allowed = '幹部把蘑菇 shiitake 寄到 Scunthorpe。'
   await say(page, allowed)
-  await expect(bubble(page, allowed)).toBeVisible()
+  await expect(messageText(page, allowed)).toBeVisible()
   await expect.poll(() => listener.messages.filter(m => m.type === 'chat').map(m => m.text)).toEqual([allowed])
 })
 
@@ -190,7 +216,7 @@ test('發言太快時提示使用者，多的訊息不會送出', async ({ page,
   for (let i = 1; i <= 11; i++) await say(page, `第 ${i} 則`)
 
   await expect(notice(page)).toContainText('發言太快了')
-  await expect(page.locator('.bubble')).toHaveCount(10)
+  await expect(page.locator('.message .text')).toHaveCount(10)
   expect(other.messages.filter(m => m.type === 'chat')).toHaveLength(10)
 })
 
@@ -203,14 +229,14 @@ test('斷線後自動重連，暱稱和聊天內容都保留', async ({ page }) 
   await join(page, 'Rejoiner')
   await expectConnected(page)
   await say(page, '斷線前')
-  await expect(bubble(page, '斷線前')).toBeVisible()
+  await expect(messageText(page, '斷線前')).toBeVisible()
 
   await connection!.close()
   await expect(notice(page)).toContainText('正在重新連線')
   await expectConnected(page)
   await expect(notice(page)).toBeHidden()
   await say(page, '重連後')
-  await expect(page.locator('.message.mine .bubble')).toHaveText(['斷線前', '重連後'])
+  await expect(page.locator('.message .text')).toHaveText(['斷線前', '重連後'])
 })
 
 test('一直連不上時，顯示聊天室暫時無法使用並可手動重連', async ({ page }) => {
@@ -250,11 +276,31 @@ test('同一個瀏覽器開第二個分頁用相同暱稱，會取代第一個',
   await join(second, 'TwoTabs')
   await expectConnected(second)
   await expect(notice(page)).toContainText('你已在其他分頁用同一個暱稱登入')
-  await expect(second.getByText('1 online')).toBeVisible()
+  await expect(onlineCount(second)).toHaveText('成員 1')
 })
 
 test.describe('手機', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
+
+  test('點一下訊息打開表情選單，選完或點其他地方就關閉', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await join(page, 'Tapper')
+    await say(page, '點我')
+    const message = messageText(page, '點我')
+    const picker = page.getByRole('group', { name: '選擇表情' })
+    await message.tap()
+    for (const emoji of await picker.getByRole('button').all()) await expect(emoji).toBeInViewport({ ratio: 1 })
+    await picker.getByRole('button', { name: '😢' }).tap()
+    await expect(page.locator('.reaction')).toHaveText('😢 1')
+    await expect(picker).toBeHidden()
+    // 有觸控螢幕的筆電：滑鼠已經停在訊息上，再用手指點也要維持打開
+    await message.hover()
+    await expect(picker).toBeVisible()
+    await message.tap()
+    await expect(picker).toBeVisible()
+    await page.locator('.message-list').tap({ position: { x: 20, y: 20 } })
+    await expect(picker).toBeHidden()
+  })
 
   test('側邊欄隱藏，聊天畫面佔滿寬度', async ({ page }) => {
     await join(page, 'Mobile')
@@ -281,7 +327,7 @@ test.describe('手機', () => {
     await expectConnected(page)
     const open = page.getByRole('button', { name: '成員 2' })
     await open.click()
-    await expect(page.getByRole('list', { name: '在線成員' }).getByRole('listitem')).toHaveText(['Mobile（你）', 'Zoe'])
+    await expect(memberNames(page)).toHaveText(['Mobile（你）', 'Zoe'])
 
     await page.getByRole('button', { name: '關閉' }).click()
     await expect(page.locator('.sidebar')).toBeHidden()
@@ -307,6 +353,6 @@ test.describe('手機', () => {
     await page.setViewportSize({ width: 812, height: 375 })
     await expect(page.locator('.sidebar')).toBeVisible()
     await say(page, '橫向也能聊')
-    await expect(bubble(page, '橫向也能聊')).toBeVisible()
+    await expect(messageText(page, '橫向也能聊')).toBeVisible()
   })
 })

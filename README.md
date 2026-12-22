@@ -2,18 +2,19 @@
 
 # Pulse Chat — Nuxt 4 WebSocket 即時聊天室
 
-使用 Nuxt 4 + Nitro 內建 WebSocket（crossws）打造的即時聊天 demo，UI 參考 Slack / Discord 的工作區風格。
+使用 Nuxt 4 + Nitro 內建 WebSocket（crossws）打造的即時聊天 demo，介面參考 Slack、Mattermost 等團隊聊天產品的慣例。
 
 **線上體驗：<https://chat.viccjiang.com>**
 
-📖 **想進一步了解？** [專案 Wiki](https://github.com/viccjiang/websocket_chat_room/wiki) 有功能介紹、系統架構圖、開發流程與常見問題。
+📖 **想進一步了解？** [專案 Wiki](https://github.com/viccjiang/websocket_chat_room/wiki) 有功能介紹、系統架構圖、Design System、開發流程與常見問題。各版本的更新內容請看 [Releases](https://github.com/viccjiang/websocket_chat_room/releases)。
 
 ## 功能
 
 - 🔌 即時雙向通訊（WebSocket 廣播）
 - 👥 即時在線成員名單與人數，有人加入或離開時立刻更新
 - ✍️ 顯示誰正在輸入
-- 😀 對訊息加上表情回應，即時同步數量與回應的人
+- 💬 連續發言合併顯示，跨日時加上日期分隔
+- 😀 滑過或點一下訊息就能加上表情回應，即時同步數量與回應的人
 - 👤 使用者頭像（依暱稱產生色塊與縮寫）
 - 🟢 連線狀態指示（在線 / 離線）
 - 🔁 斷線自動重連，並顯示連線失敗、發言太快、聊天室已滿等提示
@@ -57,18 +58,18 @@ app/
 ├─ types/
 │  └─ chat.ts                  # 前後端共用訊息型別
 ├─ utils/
-│  ├─ avatar.ts                # 暱稱 → 縮寫與色碼
-│  └─ formatTime.ts            # 時間格式化
+│  ├─ avatar.ts                # 暱稱 → 縮寫與頭像顏色
+│  └─ formatTime.ts            # 時間與日期格式化
 └─ assets/styles/             # 全域樣式（Sass @use 模組化）
    ├─ main.scss               # 進入點，@use 組合所有 partial
-   ├─ _tokens.scss            # Design Tokens（CSS 變數）
+   ├─ _tokens.scss            # Design Tokens：顏色、字級、間距、圓角
    ├─ _reset.scss             # 全域 reset
-   ├─ _mixins.scss            # btn-reset / truncate
+   ├─ _mixins.scss            # 共用寫法：按鈕、頭像、狀態燈號
    ├─ _layout.scss            # .app + 響應式 breakpoint
    ├─ _onboarding.scss        # 登入卡片
    ├─ _sidebar.scss           # 側邊欄
-   ├─ _chat.scss              # 聊天主畫面、訊息氣泡
-   └─ _composer.scss          # 輸入框 + toolbar
+   ├─ _chat.scss              # 標題列、訊息、表情回應
+   └─ _composer.scss          # 輸入框、正在輸入提示
 
 public/                        # logo 與網站圖示
 
@@ -96,6 +97,7 @@ tests/e2e/                     # Playwright 測試（聊天流程、安全性）
 - **伺服器端檢查**：發言頻率、連線數、暱稱重複與不雅字詞都由伺服器把關，前端的提示只是方便使用者，繞過網頁也無法略過
 - **部署**：線上版使用 Cloudflare Workers，所有人連到同一個 Durable Object，才能互相收到訊息；沒有人發言時會休眠，節省用量
 - **隱私**：伺服器不保存聊天紀錄；線上版使用 Cloudflare Web Analytics 統計瀏覽量與載入速度，不包含暱稱與聊天內容
+- **Design System**：顏色、字級、間距與圓角集中在 `_tokens.scss`，元件只使用變數；文字與底色的對比都在 4.5 以上，手機的主要按鈕至少 44px
 - **目前的取捨**：作品以即時通訊為主，所以只有一個聊天室，沒有帳號與歷史訊息
 
 ## 技術棧

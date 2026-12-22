@@ -16,7 +16,7 @@ watch(joined, closeMembers)
 // 轉成橫向等情況變寬時，側邊欄會固定顯示，不再需要面板
 let narrow: MediaQueryList | undefined
 onMounted(() => {
-  narrow = window.matchMedia('(max-width: 560px)')
+  narrow = window.matchMedia('(max-width: 768px)')
   narrow.addEventListener('change', closeMembers)
 })
 onBeforeUnmount(() => narrow?.removeEventListener('change', closeMembers))
@@ -29,7 +29,6 @@ onBeforeUnmount(() => narrow?.removeEventListener('change', closeMembers))
       <Sidebar
         :username="username"
         :connected="connected"
-        :online="online"
         :members="members"
         :channel="channel"
         :open="showMembers"

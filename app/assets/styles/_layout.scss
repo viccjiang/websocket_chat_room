@@ -6,22 +6,31 @@
   overflow: hidden;
 }
 
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
 // ===== Responsive =====
-@media (max-width: 720px) {
-  .sidebar { width: 220px; }
+@media (max-width: 960px) {
   .chat-header .topic { display: none; }
 }
 
 // 側邊欄改成從標題列「成員」打開的面板；寬度要和 app.vue 一致
 .sidebar-backdrop { display: none; }
 
-@media (max-width: 560px) {
+@media (max-width: 768px) {
+  :root {
+    --control: 44px; // 手指容易點到的大小
+    --row-height: 44px;
+  }
+
   .sidebar {
     display: none;
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 20;
-    width: min(280px, 85vw);
+    width: min(290px, 85vw);
 
     &.open { display: flex; }
     .workspace .close-btn { display: block; }
@@ -33,20 +42,40 @@
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: rgba(20, 20, 40, .45);
+    background: var(--bg-overlay);
   }
 
   .chat-header {
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 var(--space-1) 0 var(--space-4);
 
-    .header-actions .online { display: none; }
-    .header-actions .members-btn, .header-actions .leave-btn { display: block; }
+    .header-actions { gap: 0; }
+    .status, .online { display: none; }
+    .members-btn, .leave-btn { display: block; }
   }
 
-  .message-list { padding: 16px 8px; }
-  .message .body { max-width: 85%; }
-  .composer { padding: 4px 12px 12px; }
+  .message { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .day-separator { margin-left: var(--space-4); margin-right: var(--space-4); }
+  .system-msg {
+    padding-left: calc(var(--space-4) + var(--avatar) + var(--space-3));
+    padding-right: var(--space-4);
+  }
+
+  // 選單放在訊息上方，不會蓋住正在看的文字
+  .message-actions {
+    top: auto;
+    bottom: 100%;
+    right: var(--space-4);
+  }
+
+  .reaction { height: 32px; min-width: 44px; }
+
+  .composer {
+    padding: 0 var(--space-3) var(--space-1);
+
+    textarea { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+    .send { width: var(--control); }
+    .hint { display: none; }
+  }
 
   // 小於 16px 時，iPhone 點輸入框會自動放大畫面
   .composer textarea, .onboarding input { font-size: 16px; }

@@ -2,89 +2,63 @@
 
 // ===== Composer =====
 .composer {
-  padding: 4px 20px 18px;
-  border-top: 1px solid var(--border);
+  padding: 0 var(--space-5) var(--space-1);
   flex-shrink: 0;
 
-  // 固定高度，提示出現時畫面才不會跳動
-  .typing {
-    height: 20px;
-    padding: 0 4px;
-    font-size: 12px;
-    line-height: 20px;
-    color: var(--text-secondary);
-    @include truncate;
-  }
-
   .composer-inner {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-2);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
-    background: var(--bg-card);
-    display: flex;
-    flex-direction: column;
-    transition: border-color .15s, box-shadow .15s;
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-md);
+    transition: border-color .15s;
 
-    &:focus-within {
-      border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(91, 91, 245, .12);
-    }
+    &:focus-within { border-color: var(--brand); }
   }
 
   textarea {
+    flex: 1;
+    min-width: 0;
+    padding: 6px var(--space-2);
     border: 0;
     outline: none;
     resize: none;
-    padding: 12px 14px;
     background: transparent;
-    font-size: 14px;
-    line-height: 1.5;
+    line-height: 20px;
     max-height: 160px;
 
-    &::placeholder { color: var(--text-muted); }
+    &::placeholder { color: var(--text-secondary); opacity: 1; }
   }
 
-  .toolbar {
+  .send {
+    @include btn-primary;
+    flex-shrink: 0;
+    width: 40px;
+    height: var(--control);
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    padding: 6px 8px;
-    border-top: 1px solid var(--border);
-
-    .send {
-      @include btn-reset;
-      padding: 6px 14px;
-      background: var(--brand);
-      color: #fff;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 500;
-      transition: background .15s;
-
-      &:hover:not(:disabled) { background: var(--brand-hover); }
-      &:disabled { background: #c8c8d6; cursor: not-allowed; }
-    }
+    justify-content: center;
   }
 
   .language-notice:not(:empty) {
-    margin: 6px 0 0;
-    padding: 0 4px;
-    color: #942e2e;
-    font-size: 13px;
+    margin-top: var(--space-1);
+    color: var(--danger-text);
   }
 
-  .hint {
-    margin-top: 6px;
-    font-size: 11px;
-    color: var(--text-muted);
-    padding: 0 4px;
+  // 固定高度，提示出現時畫面才不會跳動
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    height: 24px;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    line-height: 24px;
 
-    kbd {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 3px;
-      padding: 0 4px;
-      font-size: 10px;
-      font-family: var(--font);
-    }
+    .typing { @include truncate; }
+    .hint { flex-shrink: 0; }
   }
 }

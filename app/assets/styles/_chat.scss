@@ -6,89 +6,67 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-chat);
+  background: var(--bg-surface);
 }
 
 .chat-header {
-  height: 60px;
-  padding: 0 20px;
+  height: var(--header-height);
+  padding: 0 var(--space-4) 0 var(--space-5);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-2);
   flex-shrink: 0;
 
   .channel {
+    flex: 1;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     min-width: 0;
+  }
 
-    .hash {
-      color: var(--text-muted);
-      font-size: 18px;
-      font-weight: 500;
-    }
+  .name {
+    margin: 0;
+    color: var(--text-strong);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+    @include truncate;
+  }
 
-    .name {
-      font-weight: 600;
-      font-size: 16px;
-      @include truncate;
-    }
-
-    .topic {
-      color: var(--text-secondary);
-      font-size: 13px;
-      padding-left: 12px;
-      border-left: 1px solid var(--border);
-      @include truncate;
-    }
+  .topic {
+    padding-left: var(--space-3);
+    border-left: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    @include truncate;
   }
 
   .header-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      background: var(--bg-input);
-      border-radius: 999px;
-      font-size: 12px;
-      color: var(--text-secondary);
-
-      .dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--danger);
-
-        &.on { background: var(--success); }
-      }
-    }
-
-    // 只在手機寬度顯示，見 _layout.scss
-    .members-btn, .leave-btn {
-      @include btn-reset;
-      display: none;
-      flex-shrink: 0;
-      padding: 7px 12px;
-      border-radius: 999px;
-      background: var(--brand-soft);
-      color: var(--brand);
-      font-size: 13px;
-      font-weight: 500;
-    }
-
-    .leave-btn {
-      background: #fdeeee;
-      color: #942e2e;
-    }
+    gap: var(--space-4);
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
   }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    .dot { @include dot(8px); }
+  }
+
+  // 只在手機寬度顯示，見 _layout.scss
+  .members-btn, .leave-btn {
+    @include btn-quiet;
+    display: none;
+  }
+
+  .leave-btn { color: var(--danger-text); }
 }
 
 // ===== 連線與錯誤提示 =====
@@ -96,240 +74,207 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 20px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-primary);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  color: var(--text-strong);
   border-left: 4px solid var(--warning);
-  background: #fef6e7;
+  background: var(--warning-soft);
   flex-shrink: 0;
 
   &.error {
     border-left-color: var(--danger);
-    background: #fdeeee;
+    background: var(--danger-soft);
   }
 
   button {
-    @include btn-reset;
+    @include btn-primary;
     flex-shrink: 0;
-    padding: 6px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--brand);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 500;
-
-    &:hover { background: var(--brand-hover); }
+    height: var(--control);
+    padding: 0 var(--space-3);
   }
 }
 
+// ===== 訊息 =====
 .message-list {
+  position: relative;
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px;
+  padding: var(--space-4) 0 var(--space-2);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+
+  // 訊息不多時靠下排列，最新的訊息緊接在輸入框上方
+  &::before {
+    content: '';
+    margin-top: auto;
+  }
+}
+
+.day-separator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+  margin: var(--space-3) var(--space-5);
+  font-weight: var(--weight-bold);
+
+  &::before, &::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--border);
+  }
 }
 
 .system-msg {
-  align-self: center;
-  font-size: 12px;
-  color: var(--text-muted);
-  padding: 4px 12px;
-  background: var(--bg-input);
-  border-radius: 999px;
-  margin: 4px 0;
+  flex-shrink: 0;
+  // 和訊息文字對齊：左右留白＋頭像＋間距
+  padding: var(--space-1) var(--space-5) var(--space-1) calc(var(--space-5) + var(--avatar) + var(--space-3));
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+
+  time { margin-left: var(--space-2); font-size: var(--text-sm); }
 }
 
 .message {
-  display: flex;
-  gap: 12px;
-  padding: 4px 8px;
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-5) var(--space-0);
 
-  &.grouped {
-    .avatar { visibility: hidden; height: 0; }
-    .meta { display: none; }
-  }
+  &:hover, &.active { background: var(--bg-hover); }
 
-  .avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    color: #fff;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    flex-shrink: 0;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .body {
-    min-width: 0;
-    max-width: 70%;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .avatar { @include avatar(var(--avatar), var(--text-sm)); }
 
   .meta {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    margin-bottom: 4px;
-    padding: 0 4px;
-
-    .name {
-      font-weight: 600;
-      font-size: 13px;
-      color: var(--text-primary);
-    }
-
-    .time {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
+    gap: var(--space-2);
   }
 
-  .bubble {
-    font-size: 14px;
-    line-height: 1.55;
-    padding: 9px 13px;
-    background: var(--bg-input);
-    color: var(--text-primary);
-    border-radius: 14px;
-    border-top-left-radius: 4px;
-    word-break: break-word;
+  .name {
+    color: var(--text-strong);
+    font-weight: var(--weight-bold);
+    @include truncate;
+  }
+
+  time {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .text {
+    line-height: 20px;
     white-space: pre-wrap;
-    box-shadow: var(--shadow-sm);
+    overflow-wrap: anywhere;
   }
 
-  .bubble-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    max-width: 100%;
+  // 同一個人連續發言：省略頭像與名稱，滑過才顯示時間
+  &.grouped {
+    padding-top: var(--space-0);
+
+    > time {
+      font-size: var(--text-xs);
+      line-height: 20px;
+      text-align: right;
+      opacity: 0;
+    }
+
+    &:hover > time, &.active > time { opacity: 1; }
   }
+}
 
-  .bubble { min-width: 0; }
+// ===== 表情回應 =====
+.message-actions {
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  right: var(--space-5);
+  display: flex;
+  align-items: center;
 
-  // ===== 表情回應 =====
+  // 給鍵盤與螢幕報讀器使用；滑鼠與觸控會直接打開選單
   .react-btn {
     @include btn-reset;
-    flex-shrink: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    color: var(--text-secondary);
-    font-size: 17px;
+    width: var(--control);
+    height: var(--control);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    font-size: 18px;
     line-height: 1;
-    opacity: 0;
-    transition: opacity .15s;
 
-    &:hover { background: var(--bg-input); }
-    &:focus-visible, &[aria-expanded='true'] { opacity: 1; }
-  }
-
-  &:hover .react-btn { opacity: 1; }
-
-  // 觸控裝置沒有滑鼠停留，按鈕要一直看得到
-  @media (hover: none) {
-    .react-btn { opacity: .7; }
-  }
-
-  .reaction-picker, .reactions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 4px;
+    &:not(:focus-visible) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 
   .reaction-picker {
-    margin: 4px 0;
-    padding: 4px;
-    gap: 2px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg-card);
-    box-shadow: var(--shadow-md);
+    display: flex;
+    padding: var(--space-1);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-sm);
 
     button {
       @include btn-reset;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
+      width: var(--control);
+      height: var(--control);
+      border-radius: var(--radius-sm);
       font-size: 18px;
       line-height: 1;
 
-      &:hover { background: var(--bg-input); }
+      &:hover { background: var(--bg-fill); }
       &[aria-pressed='true'] { background: var(--brand-soft); }
     }
   }
+}
 
-  .reaction {
-    @include btn-reset;
-    margin: 4px 0; // 放在按鈕上，全部取消後才不會留下空白
-    padding: 2px 9px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--bg-card);
-    color: var(--text-secondary);
-    font-size: 13px;
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+}
 
-    &:hover:not(:disabled) { border-color: var(--brand); }
-    &[aria-pressed='true'] {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-      color: var(--brand);
-    }
-  }
+.reaction {
+  @include btn-reset;
+  margin: var(--space-1) 0; // 放在按鈕上，全部取消後才不會留下空白
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--bg-fill);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
 
-  // ===== 自己的訊息：靠右 + 品牌色氣泡 =====
-  &.mine {
-    flex-direction: row-reverse;
-
-    .body { align-items: flex-end; }
-
-    .bubble-row { flex-direction: row-reverse; }
-
-    .reactions { justify-content: flex-end; }
-
-    .meta { flex-direction: row-reverse; }
-
-    .bubble {
-      background: var(--brand);
-      color: #fff;
-      border-radius: 14px;
-      border-top-right-radius: 4px;
-      border-top-left-radius: 14px;
-    }
+  &:hover:not(:disabled) { border-color: var(--border-strong); }
+  &[aria-pressed='true'] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+    color: var(--brand-text);
   }
 }
 
 // ===== Empty state =====
 .empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--text-muted);
-  padding: 40px;
+  margin: auto;
+  padding: var(--space-6);
+  color: var(--text-secondary);
   text-align: center;
 
-  .icon {
-    font-size: 32px;
-    margin-bottom: 4px;
-  }
+  .icon { font-size: 32px; }
 
   .title {
-    font-weight: 600;
-    color: var(--text-primary);
-    font-size: 15px;
+    color: var(--text-strong);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
   }
-
-  .desc { font-size: 13px; }
 }
