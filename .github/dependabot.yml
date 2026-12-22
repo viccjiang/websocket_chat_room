@@ -1,0 +1,40 @@
+# 每週檢查套件更新；有漏洞時的修補 PR 不受這裡的時間與等待天數限制
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Taipei
+    # 新版本發布滿 7 天才更新，避開剛發布就被發現有問題的版本
+    cooldown:
+      default-days: 7
+    # 小更新合併成一個 PR；大改版各自一個 PR，方便個別確認
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # 版本要和 Nitro 使用的一致，由 Nuxt 更新時一起升級
+      - dependency-name: crossws
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+    labels: [chore]
+    commit-message:
+      prefix: '🔧 chore'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Asia/Taipei
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    labels: [chore]
+    commit-message:
+      prefix: '🔧 chore'

@@ -107,4 +107,6 @@ tests/e2e/                     # Playwright 測試（聊天流程、安全性）
 2. Node 與 Cloudflare 兩種版本都 build，並通過 `npm run test:e2e`
 3. 發 PR，CI（套件漏洞檢查與兩種版本的 e2e 測試）全部通過才能 merge
 
+平時由 Dependabot 每週檢查套件更新，發現漏洞時自動開 PR 修補，同樣要通過 CI 並由人確認。
+
 commit、push、merge 之前都要各檢查一次：沒有金鑰、個資或本機路徑，也沒有帶來新的安全漏洞。
