@@ -5,7 +5,10 @@ import { test as base, expect, type Page } from '@playwright/test'
 export { expect }
 
 export interface ServerMessage {
-  type: 'chat' | 'system' | 'error'
+  type: 'chat' | 'system' | 'error' | 'typing' | 'reaction'
+  id?: string
+  emoji?: string
+  on?: boolean
   code?: string
   user?: string
   text: string
@@ -17,6 +20,7 @@ export interface Client {
   ws: WebSocket
   messages: ServerMessage[]
   say: (text: string) => void
+  send: (data: unknown) => void
   heard: (text: string) => ServerMessage | undefined
   errorCode: () => string | undefined
 }
@@ -58,6 +62,7 @@ export const test = base.extend<{
         ws,
         messages,
         say: text => ws.send(chat(text)),
+        send: data => ws.send(JSON.stringify(data)),
         heard: text => messages.find(m => m.type === 'chat' && m.text === text),
         errorCode: () => messages.find(m => m.type === 'error')?.code
       }

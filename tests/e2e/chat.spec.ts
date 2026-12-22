@@ -37,7 +37,69 @@ test('在線成員名單隨著有人加入和離開即時更新', async ({ page,
   first.ws.close()
   await expect(members).toHaveText(['Mia（你）', 'Amy'])
   // 畫面上的按鈕都要有作用，不放只有外觀的按鈕
-  await expect(page.getByRole('button')).toHaveText(['⎋', '送出'])
+  await expect(page.getByRole('button')).toHaveText(['離開', '送出'])
+})
+
+test('別人打字時顯示正在輸入，送出後消失', async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage()
+  await join(page, 'Alice')
+  await join(other, 'Bob')
+  await expect(other.getByText('2 online')).toBeVisible()
+
+  await other.getByPlaceholder('傳訊息到').fill('打到一半')
+  await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
+  await expect(other.getByText('正在輸入')).toBeHidden()
+  await other.getByRole('button', { name: '送出' }).click()
+  await expect(bubble(page, '打到一半')).toBeVisible()
+  await expect(page.getByText('正在輸入')).toBeHidden()
+  await other.getByPlaceholder('傳訊息到').fill('接著打下一則')
+  await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
+  await other.context().close()
+})
+
+test('停止打字或離開後，正在輸入的提示會消失', async ({ page, connect }) => {
+  await page.clock.install()
+  await join(page, 'Alice')
+  const [bob, carol] = [await connect('Bob'), await connect('Carol')]
+  await expect(page.getByText('3 online')).toBeVisible()
+  bob.send({ type: 'typing' })
+  await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
+  carol.send({ type: 'typing' })
+  await expect(page.getByText('Bob、Carol 正在輸入…')).toBeVisible()
+
+  carol.ws.close()
+  await expect(page.getByText('Bob 正在輸入…')).toBeVisible()
+  await page.clock.fastForward(6000)
+  await expect(page.getByText('正在輸入')).toBeHidden()
+})
+
+test('可以對訊息加上和取消表情回應，雙方同步', async ({ page, browser }) => {
+  const other = await (await browser.newContext()).newPage()
+  await join(page, 'Alice')
+  await join(other, 'Bob')
+  await expect(other.getByText('2 online')).toBeVisible()
+  await say(page, '今天上線了')
+  await say(page, '另一則')
+
+  const message = other.locator('.message', { has: bubble(other, '今天上線了') })
+  await message.hover()
+  await message.getByRole('button', { name: '加上表情回應' }).click()
+  await other.getByRole('group', { name: '選擇表情' }).getByRole('button', { name: '🎉' }).click()
+  await expect(other.getByRole('group', { name: '選擇表情' })).toBeHidden()
+
+  const mine = page.locator('.message', { has: bubble(page, '今天上線了') }).locator('.reaction')
+  await expect(mine).toHaveText('🎉 1')
+  await expect(mine).toHaveAttribute('aria-pressed', 'false')
+  await mine.click()
+  await expect(mine).toHaveText('🎉 2')
+  await expect(message.getByRole('button', { name: '🎉 Bob、Alice' })).toHaveText('🎉 2')
+  await expect(page.locator('.reaction')).toHaveCount(1)
+
+  await message.locator('.reaction').click()
+  await expect(mine).toHaveText('🎉 1')
+  await mine.click()
+  await expect(page.locator('.reaction')).toHaveCount(0)
+  await other.context().close()
 })
 
 test('不雅字詞顯示提示並保留草稿，改成一般詞彙即可送出', async ({ page, connect }) => {
@@ -184,5 +246,41 @@ test.describe('手機', () => {
     await expectConnected(page)
     await expect(page.locator('.sidebar')).toBeHidden()
     expect((await page.locator('.chat').boundingBox())?.width).toBe(375)
+  })
+
+  test('可以打開成員名單、關閉，並離開聊天室', async ({ page, connect }) => {
+    await connect('Zoe')
+    await join(page, 'Mobile')
+    await expectConnected(page)
+    const open = page.getByRole('button', { name: '成員 2' })
+    await open.click()
+    await expect(page.getByRole('list', { name: '在線成員' }).getByRole('listitem')).toHaveText(['Mobile（你）', 'Zoe'])
+
+    await page.getByRole('button', { name: '關閉' }).click()
+    await expect(page.locator('.sidebar')).toBeHidden()
+    await expect(open).toBeFocused()
+    await open.click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.sidebar')).toBeHidden()
+    await open.click()
+    await page.mouse.click(360, 400) // 面板以外的地方
+    await expect(page.locator('.sidebar')).toBeHidden()
+
+    await open.click()
+    await page.getByRole('button', { name: '離開' }).click()
+    await expect(page.getByLabel('顯示名稱')).toBeVisible()
+    await submitName(page, 'Again')
+    await expectConnected(page)
+    await expect(page.locator('.sidebar')).toBeHidden()
+  })
+
+  test('面板打開時轉成橫向，聊天畫面仍可操作', async ({ page }) => {
+    await join(page, 'Rotate')
+    await expectConnected(page)
+    await page.getByRole('button', { name: '成員 1' }).click()
+    await page.setViewportSize({ width: 812, height: 375 })
+    await expect(page.locator('.sidebar')).toBeVisible()
+    await say(page, '橫向也能聊')
+    await expect(bubble(page, '橫向也能聊')).toBeVisible()
   })
 })

@@ -1,6 +1,7 @@
 // ===== App Layout =====
 .app {
   height: 100vh;
+  height: 100dvh; // 手機瀏覽器的網址列會佔用 100vh，輸入框會被擋住
   display: flex;
   overflow: hidden;
 }
@@ -11,6 +12,40 @@
   .chat-header .topic { display: none; }
 }
 
+// 側邊欄改成從標題列「成員」打開的面板；寬度要和 app.vue 一致
+.sidebar-backdrop { display: none; }
+
 @media (max-width: 560px) {
-  .sidebar { display: none; }
+  .sidebar {
+    display: none;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: min(280px, 85vw);
+
+    &.open { display: flex; }
+    .workspace .close-btn { display: block; }
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgba(20, 20, 40, .45);
+  }
+
+  .chat-header {
+    padding: 0 12px;
+
+    .header-actions .online { display: none; }
+    .header-actions .members-btn { display: block; }
+  }
+
+  .message-list { padding: 16px 8px; }
+  .message .body { max-width: 85%; }
+  .composer { padding: 4px 12px 12px; }
+
+  // 小於 16px 時，iPhone 點輸入框會自動放大畫面
+  .composer textarea, .onboarding input { font-size: 16px; }
 }

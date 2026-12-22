@@ -1,10 +1,13 @@
 import { ref, onBeforeUnmount } from 'vue'
-import type { ChatMessage, ChatNotice, OutgoingMessage, ServerError } from '../types/chat'
+import type { ChatMessage, ChatNotice, OutgoingMessage, ReactionEvent, ServerEvent } from '../types/chat'
 import { cleanName } from '#shared/utils/name'
+import type { Reaction } from '#shared/utils/reactions'
 
 const MAX_RETRIES = 5 // 自動重連次數，間隔為 1、2、4、8、16 秒
 const REPLY_TIMEOUT = 5000 // 送出後多久沒回應就提醒
 const NOTICE_DURATION = 5000 // 短暫提示的顯示時間
+const TYPING_INTERVAL = 3000 // 持續打字時，多久通知一次其他人
+const TYPING_DURATION = 5000 // 多久沒收到通知就視為停止輸入，要比上面的間隔長
 
 type Timer = ReturnType<typeof setTimeout> | undefined
 
@@ -28,6 +31,7 @@ export function useChat() {
   const online = ref(0)
   const members = ref<string[]>([])
   const messages = ref<ChatMessage[]>([])
+  const typing = ref<string[]>([])
   const notice = ref<ChatNotice | null>(null)
   const joinError = ref('')
 
@@ -36,6 +40,8 @@ export function useChat() {
   let reconnectTimer: Timer
   let replyTimer: Timer
   let noticeTimer: Timer
+  let lastTypingSent = 0
+  const typingTimers = new Map<string, Timer>()
 
   function setNotice(value: ChatNotice | null, duration = 0) {
     clearTimeout(noticeTimer)
@@ -49,6 +55,26 @@ export function useChat() {
     replyTimer = undefined
   }
 
+  function showTyping(user: string) {
+    clearTimeout(typingTimers.get(user))
+    typingTimers.set(user, setTimeout(() => hideTyping(user), TYPING_DURATION))
+    if (!typing.value.includes(user)) typing.value.push(user)
+  }
+
+  function hideTyping(user: string) {
+    clearTimeout(typingTimers.get(user))
+    typingTimers.delete(user)
+    typing.value = typing.value.filter(name => name !== user)
+  }
+
+  function applyReaction({ id, emoji, user, on }: ReactionEvent) {
+    const message = messages.value.findLast(m => m.id === id)
+    if (!message) return // 加入聊天室之前的訊息
+    const users = (message.reactions?.[emoji] ?? []).filter(name => name !== user)
+    if (on) users.push(user)
+    message.reactions = { ...message.reactions, [emoji]: users }
+  }
+
   function connect() {
     if (!import.meta.client) return
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -58,7 +84,7 @@ export function useChat() {
 
     socket.onmessage = (e) => {
       if (socket !== ws) return
-      let data: ChatMessage | ServerError
+      let data: ServerEvent
       try { data = JSON.parse(e.data) } catch { return }
       clearReplyTimer()
 
@@ -74,9 +100,19 @@ export function useChat() {
       connected.value = true
       retries = 0
       if (!noticeTimer) setNotice(null)
-      messages.value.push(data)
-      if (typeof data.online === 'number') online.value = data.online
-      if (data.members) members.value = data.members
+
+      if (data.type === 'typing') showTyping(data.user)
+      else if (data.type === 'reaction') applyReaction(data)
+      else if (data.type === 'chat' || data.type === 'system') {
+        messages.value.push(data)
+        if (data.user) hideTyping(data.user)
+        if (typeof data.online === 'number') online.value = data.online
+        if (data.members) {
+          members.value = data.members
+          // 離開的人不會再送出訊息，直接移除
+          typing.value.filter(name => !data.members!.includes(name)).forEach(hideTyping)
+        }
+      }
     }
 
     // 連線失敗時瀏覽器也會觸發 close，所以統一在這裡處理
@@ -105,6 +141,8 @@ export function useChat() {
     connected.value = false
     online.value = 0
     members.value = []
+    typing.value.forEach(hideTyping)
+    lastTypingSent = 0
     const socket = ws
     ws = null // 先清掉，onclose 才不會當成意外斷線而重連
     socket?.close()
@@ -140,11 +178,27 @@ export function useChat() {
     retry()
   }
 
+  function transmit(payload: OutgoingMessage) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false
+    ws.send(JSON.stringify(payload))
+    return true
+  }
+
+  // 每次按鍵都會呼叫，在這裡限制頻率；只有自己在線時不用通知
+  function sendTyping() {
+    const now = Date.now()
+    if (members.value.length < 2 || now - lastTypingSent < TYPING_INTERVAL) return
+    if (transmit({ type: 'typing' })) lastTypingSent = now
+  }
+
+  function react(id: string, emoji: Reaction, on: boolean) {
+    transmit({ type: 'reaction', id, emoji, on })
+  }
+
   function send(text: string) {
     const trimmed = text.trim()
-    if (!trimmed || !ws || ws.readyState !== WebSocket.OPEN) return false
-    const payload: OutgoingMessage = { type: 'chat', text: trimmed }
-    ws.send(JSON.stringify(payload))
+    if (!trimmed || !transmit({ type: 'chat', text: trimmed })) return false
+    lastTypingSent = 0 // 對方收到訊息後提示就消失，接著打下一則時要立刻再通知
     // 伺服器會把訊息傳回給發言者，所以沒收到任何回應就代表可能沒送出
     replyTimer ??= setTimeout(() => {
       replyTimer = undefined
@@ -163,5 +217,5 @@ export function useChat() {
 
   onBeforeUnmount(disconnect)
 
-  return { username, joined, connected, online, members, messages, notice, joinError, join, send, retry, leave }
+  return { username, joined, connected, online, members, messages, typing, notice, joinError, join, send, sendTyping, react, retry, leave }
 }

@@ -2,9 +2,19 @@
 
 // ===== Composer =====
 .composer {
-  padding: 12px 20px 18px;
+  padding: 4px 20px 18px;
   border-top: 1px solid var(--border);
   flex-shrink: 0;
+
+  // 固定高度，提示出現時畫面才不會跳動
+  .typing {
+    height: 20px;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--text-secondary);
+    @include truncate;
+  }
 
   .composer-inner {
     border: 1px solid var(--border-strong);
