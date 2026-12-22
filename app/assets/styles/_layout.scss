@@ -25,6 +25,7 @@
 
     &.open { display: flex; }
     .workspace .close-btn { display: block; }
+    .me .leave-btn { display: none; } // 手機的離開按鈕在標題列
   }
 
   .sidebar-backdrop {
@@ -37,9 +38,10 @@
 
   .chat-header {
     padding: 0 12px;
+    gap: 8px;
 
     .header-actions .online { display: none; }
-    .header-actions .members-btn { display: block; }
+    .header-actions .members-btn, .header-actions .leave-btn { display: block; }
   }
 
   .message-list { padding: 16px 8px; }

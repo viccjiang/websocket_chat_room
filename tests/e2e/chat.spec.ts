@@ -248,6 +248,18 @@ test.describe('手機', () => {
     expect((await page.locator('.chat').boundingBox())?.width).toBe(375)
   })
 
+  test('標題列直接看得到離開按鈕，小尺寸手機也不會超出畫面', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await join(page, 'Small')
+    await expectConnected(page)
+    const leave = page.getByRole('button', { name: '離開' })
+    await expect(leave).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: '成員 1' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+    await leave.click()
+    await expect(page.getByLabel('顯示名稱')).toBeVisible()
+  })
+
   test('可以打開成員名單、關閉，並離開聊天室', async ({ page, connect }) => {
     await connect('Zoe')
     await join(page, 'Mobile')
@@ -266,7 +278,6 @@ test.describe('手機', () => {
     await page.mouse.click(360, 400) // 面板以外的地方
     await expect(page.locator('.sidebar')).toBeHidden()
 
-    await open.click()
     await page.getByRole('button', { name: '離開' }).click()
     await expect(page.getByLabel('顯示名稱')).toBeVisible()
     await submitName(page, 'Again')

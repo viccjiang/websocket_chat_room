@@ -52,6 +52,7 @@ onBeforeUnmount(() => narrow?.removeEventListener('change', closeMembers))
         @react="react"
         @retry="retry"
         @open-members="showMembers = true"
+        @leave="leave"
       />
     </template>
   </div>

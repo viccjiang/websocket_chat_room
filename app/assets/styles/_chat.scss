@@ -72,15 +72,21 @@
     }
 
     // 只在手機寬度顯示，見 _layout.scss
-    .members-btn {
+    .members-btn, .leave-btn {
       @include btn-reset;
       display: none;
+      flex-shrink: 0;
       padding: 7px 12px;
       border-radius: 999px;
       background: var(--brand-soft);
       color: var(--brand);
       font-size: 13px;
       font-weight: 500;
+    }
+
+    .leave-btn {
+      background: #fdeeee;
+      color: #942e2e;
     }
   }
 }
