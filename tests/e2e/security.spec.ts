@@ -1,4 +1,4 @@
-import { bubble, chat, expect, expectConnected, join, test } from './helpers'
+import { messageText, chat, expect, expectConnected, join, test } from './helpers'
 
 test('正式版帶有安全標頭', async ({ request }) => {
   const headers = (await request.get('/')).headers()
@@ -16,7 +16,7 @@ test('訊息和暱稱裡的 HTML 只會顯示成文字', async ({ page, connect 
   const attacker = await connect('<b>Mallory</b>')
   const html = '<img src=x onerror="document.title=\'hacked\'">'
   attacker.say(html)
-  await expect(bubble(page, html)).toBeVisible()
+  await expect(messageText(page, html)).toBeVisible()
   await expect(page.locator('.message .name')).toHaveText('<b>Mallory</b>')
   await expect(page.locator('.message img, .message b')).toHaveCount(0)
   await expect(page).not.toHaveTitle('hacked')
@@ -49,7 +49,7 @@ test('不採用訊息自稱的暱稱，異常格式也不影響其他人', async
   await expectConnected(page)
   const attacker = await connect('Mallory')
   for (const raw of ['null', '{{{', '{"type":"chat","text":{"toString":null}}', '{"type":"chat","user":{"a":1},"text":"偽造"}']) attacker.ws.send(raw)
-  await expect(bubble(page, '偽造')).toBeVisible()
+  await expect(messageText(page, '偽造')).toBeVisible()
   await expect(page.locator('.message .name')).toHaveText('Mallory')
 })
 

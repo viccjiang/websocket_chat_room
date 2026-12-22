@@ -1,38 +1,94 @@
 // ===== Design Tokens =====
+// 顏色、字級、間距、圓角只在這裡定義，其他樣式檔一律使用變數。
+// 尺寸與層次參考 Mattermost（開源團隊聊天），間距級距參考 Microsoft Fluent 2。
 :root {
+  // 品牌
   --brand: #5b5bf5;
   --brand-hover: #4a4adb;
-  --brand-soft: #eef0ff;
+  --brand-text: #4a4adb; // 品牌色文字，放在淺色底上
+  --brand-soft: rgba(91, 91, 245, .08);
+  --brand-accent: #8a8af7; // 深色底上的強調
+  --on-brand: #ffffff;
 
+  // 底色
   --bg-app: #f7f8fa;
-  --bg-sidebar: #16161d;
-  --bg-sidebar-active: #2d2d3a;
-  --bg-card: #ffffff;
-  --bg-chat: #ffffff;
-  --bg-input: #f2f3f5;
+  --bg-surface: #ffffff;
+  --bg-hover: rgba(63, 67, 80, .04);
+  --bg-fill: rgba(63, 67, 80, .08);
+  --bg-disabled: #dcdde3;
+  --bg-overlay: rgba(20, 20, 40, .5);
 
-  --text-primary: #1a1a22;
-  --text-secondary: #656573;
-  --text-muted: #9a9aa8;
-  --text-on-dark: #e6e6ef;
-  --text-on-dark-muted: #8a8a99;
+  // 文字
+  --text-strong: #1f2228;
+  --text-primary: #3f4350;
+  --text-secondary: #646873;
+  --text-disabled: #5d616c;
 
-  --border: #e8e9ee;
-  --border-strong: #d8d9e0;
+  // 側邊欄
+  --sidebar-bg: #1f1d47;
+  --sidebar-hover: rgba(255, 255, 255, .07);
+  --sidebar-active: rgba(255, 255, 255, .13);
+  --sidebar-text: #ffffff;
+  --sidebar-text-muted: #c0bfd4;
+  --sidebar-border: rgba(255, 255, 255, .1);
 
-  --danger: #e05252;
-  --success: #2bb673;
+  // 邊框
+  --border: rgba(63, 67, 80, .12);
+  --border-strong: rgba(63, 67, 80, .24);
+
+  // 狀態
+  --online: #3db887;
+  --offline: #9a9ba6;
+  --danger: #d24b4e;
+  --danger-text: #a8323a;
+  --danger-soft: #fdeeee;
   --warning: #f5a623;
+  --warning-soft: #fef6e7;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  // 頭像底色，白字對比都在 4.5 以上
+  --avatar-1: #5b5bf5;
+  --avatar-2: #1c7c4a;
+  --avatar-3: #a85a08;
+  --avatar-4: #c23b3b;
+  --avatar-5: #8a3fd1;
+  --avatar-6: #1c74a8;
+  --avatar-7: #b8327a;
+  --avatar-8: #4d6470;
 
-  --shadow-sm: 0 1px 2px rgba(20, 20, 40, .04), 0 1px 3px rgba(20, 20, 40, .06);
-  --shadow-md: 0 4px 12px rgba(20, 20, 40, .08);
-  --shadow-lg: 0 24px 60px rgba(20, 20, 40, .18);
-
+  // 字級
   --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI",
           "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --weight-medium: 500;
+  --weight-bold: 600;
+
+  // 間距，以 4px 為單位
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+
+  // 圓角
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  // 陰影
+  --shadow-sm: 0 2px 3px rgba(0, 0, 0, .08);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 20px 32px rgba(0, 0, 0, .12);
+
+  // 元件尺寸
+  --header-height: 56px;
+  --sidebar-width: 264px;
+  --row-height: 32px;
+  --control: 32px; // 按鈕高度，手機加大到 44px，見 _layout.scss
+  --avatar: 32px;
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, nextTick, watch, computed } from 'vue'
 import type { ChatMessage, ChatNotice } from '../types/chat'
-import { formatTime } from '../utils/formatTime'
+import { formatDay, formatTime, isSameDay } from '../utils/formatTime'
 import { initials, avatarColor } from '../utils/avatar'
 import { CHAT_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
 import { REACTIONS, type Reaction } from '#shared/utils/reactions'
@@ -31,7 +31,8 @@ const hasBlockedWords = computed(() => hasProfanity(input.value))
 const listRef = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
 const membersRef = ref<HTMLButtonElement | null>(null)
-const pickerFor = ref<string | null>(null) // 正在選表情的訊息編號
+// 正在選表情的訊息，以及是用什麼方式打開的
+const picker = ref<{ id: string; by: 'mouse' | 'touch' | 'key' } | null>(null)
 
 const typingText = computed(() => {
   if (props.typing.length > 2) return '好幾個人正在輸入…'
@@ -69,15 +70,44 @@ function onInput() {
   if (textareaRef.value?.value.trim()) emit('typing')
 }
 
-function togglePicker(msg: ChatMessage) {
-  pickerFor.value = pickerFor.value === msg.id ? null : msg.id ?? null
+const isPicking = (msg: ChatMessage) => !!msg.id && picker.value?.id === msg.id
+
+// 用同一種方式再按一次才關閉；滑鼠停在訊息上時改用觸控或鍵盤，選單要保持打開
+function togglePicker(msg: ChatMessage, by: 'touch' | 'key') {
+  const isOpen = isPicking(msg) && picker.value?.by === by
+  picker.value = isOpen || !msg.id ? null : { id: msg.id, by }
+}
+
+// 滑鼠：移到訊息上就打開，移開就關閉
+function onHover(e: PointerEvent, msg: ChatMessage, entered: boolean) {
+  if (e.pointerType !== 'mouse') return
+  if (entered && msg.id) picker.value = { id: msg.id, by: 'mouse' }
+  else if (picker.value?.by === 'mouse') picker.value = null
+}
+
+// 觸控：點一下訊息打開或關閉，點其他地方關閉
+function onTap(e: PointerEvent, msg?: ChatMessage) {
+  if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button')) return
+  if (!msg) {
+    picker.value = null
+    return
+  }
+  togglePicker(msg, 'touch')
+  // 訊息在畫面最上方時，捲動一點讓選單完整出現
+  nextTick(() => listRef.value?.querySelector('.reaction-picker')?.scrollIntoView({ block: 'nearest' }))
+}
+
+function pick(msg: ChatMessage, emoji: Reaction, e: Event) {
+  toggleReaction(msg, emoji)
+  if (picker.value?.by !== 'mouse') closePicker(e)
 }
 
 // 選單關閉後按鈕會消失，把焦點還給開啟選單的按鈕，鍵盤操作才不會中斷
 function closePicker(e: Event) {
   const trigger = (e.currentTarget as HTMLElement).closest('.message')?.querySelector<HTMLElement>('.react-btn')
-  pickerFor.value = null
-  trigger?.focus()
+  const byKey = picker.value?.by === 'key'
+  picker.value = null
+  if (byKey) trigger?.focus()
 }
 
 const usersOf = (msg: ChatMessage, emoji: Reaction) => msg.reactions?.[emoji] ?? []
@@ -96,7 +126,7 @@ function autoResize() {
 
 // 把訊息分組：同一使用者連續發言合併顯示
 interface RenderItem {
-  kind: 'chat' | 'system'
+  kind: 'chat' | 'system' | 'day'
   msg: ChatMessage
   grouped: boolean
   isMine: boolean
@@ -105,7 +135,13 @@ interface RenderItem {
 const rendered = computed<RenderItem[]>(() => {
   const out: RenderItem[] = []
   let prev: ChatMessage | null = null
+  let day = 0
   for (const m of props.messages) {
+    if (!isSameDay(day, m.time)) {
+      out.push({ kind: 'day', msg: m, grouped: false, isMine: false })
+      day = m.time
+      prev = null
+    }
     if (m.type === 'system') {
       out.push({ kind: 'system', msg: m, grouped: false, isMine: false })
       prev = null
@@ -128,7 +164,7 @@ const rendered = computed<RenderItem[]>(() => {
 
 // 提示列出現或消失會改變訊息區高度，也要重新捲到底
 watch([() => props.messages.length, () => props.notice], scrollToBottom)
-watch([() => props.messages.map(m => m.reactions), pickerFor], stayAtBottom)
+watch(() => props.messages.map(m => m.reactions), stayAtBottom)
 watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flush: 'post' })
 </script>
 
@@ -136,16 +172,15 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
   <section class="chat">
     <header class="chat-header">
       <div class="channel">
-        <span class="hash">#</span>
-        <span class="name">{{ channel }}</span>
-        <span class="topic">即時廣播頻道 · 任何人都能看見訊息</span>
+        <h1 class="name"># {{ channel }}</h1>
+        <span class="topic">公開聊天室，不保存聊天紀錄</span>
       </div>
       <div class="header-actions">
-        <span class="pill">
+        <span class="status">
           <span class="dot" :class="{ on: connected }"></span>
-          {{ connected ? 'Connected' : 'Disconnected' }}
+          {{ connected ? '已連線' : '未連線' }}
         </span>
-        <span class="pill online">{{ online }} online</span>
+        <span class="online">成員 {{ online }}</span>
         <button
           ref="membersRef"
           class="members-btn"
@@ -164,7 +199,7 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
       <button v-if="notice.canRetry" @click="emit('retry')">重新連線</button>
     </div>
 
-    <main ref="listRef" class="message-list">
+    <main ref="listRef" class="message-list" @pointerup="onTap($event)">
       <div v-if="messages.length === 0" class="empty">
         <div class="icon">💬</div>
         <div class="title">#{{ channel }} 還沒有訊息</div>
@@ -173,54 +208,28 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
 
       <template v-else>
         <template v-for="(item, i) in rendered" :key="i">
-          <div v-if="item.kind === 'system'" class="system-msg">
-            {{ item.msg.text }}
+          <div v-if="item.kind === 'day'" class="day-separator">{{ formatDay(item.msg.time) }}</div>
+          <div v-else-if="item.kind === 'system'" class="system-msg">
+            {{ item.msg.text }}<time>{{ formatTime(item.msg.time) }}</time>
           </div>
           <div
             v-else
             class="message"
-            :class="{ grouped: item.grouped, mine: item.isMine }"
+            :class="{ grouped: item.grouped, active: isPicking(item.msg) }"
+            @pointerenter="onHover($event, item.msg, true)"
+            @pointerleave="onHover($event, item.msg, false)"
+            @pointerup.stop="onTap($event, item.msg)"
           >
-            <div
-              class="avatar"
-              :style="{ background: avatarColor(item.msg.user || '') }"
-            >
+            <time v-if="item.grouped">{{ formatTime(item.msg.time) }}</time>
+            <div v-else class="avatar" :style="{ background: avatarColor(item.msg.user || '') }" aria-hidden="true">
               {{ initials(item.msg.user || '?') }}
             </div>
             <div class="body">
-              <div class="meta">
-                <span class="name">{{ item.isMine ? '你' : item.msg.user }}</span>
-                <span class="time">{{ formatTime(item.msg.time) }}</span>
+              <div v-if="!item.grouped" class="meta">
+                <span class="name">{{ item.msg.user }}{{ item.isMine ? '（你）' : '' }}</span>
+                <time>{{ formatTime(item.msg.time) }}</time>
               </div>
-              <div class="bubble-row">
-                <div class="bubble">{{ item.msg.text }}</div>
-                <button
-                  class="react-btn"
-                  aria-label="加上表情回應"
-                  :aria-expanded="pickerFor === item.msg.id"
-                  :disabled="!connected"
-                  @click="togglePicker(item.msg)"
-                >
-                  ☺
-                </button>
-              </div>
-              <div
-                v-if="pickerFor === item.msg.id"
-                class="reaction-picker"
-                role="group"
-                aria-label="選擇表情"
-                @keydown.esc="closePicker"
-              >
-                <button
-                  v-for="emoji in REACTIONS"
-                  :key="emoji"
-                  :aria-pressed="hasReacted(item.msg, emoji)"
-                  :disabled="!connected"
-                  @click="toggleReaction(item.msg, emoji); closePicker($event)"
-                >
-                  {{ emoji }}
-                </button>
-              </div>
+              <div class="text">{{ item.msg.text }}</div>
               <div v-if="item.msg.reactions" class="reactions">
                 <template v-for="emoji in REACTIONS" :key="emoji">
                   <button
@@ -237,13 +246,34 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
                 </template>
               </div>
             </div>
+            <div class="message-actions" @keydown.esc="closePicker">
+              <button
+                class="react-btn"
+                aria-label="加上表情回應"
+                :aria-expanded="isPicking(item.msg)"
+                :disabled="!connected"
+                @click="togglePicker(item.msg, 'key')"
+              >
+                ☺
+              </button>
+              <div v-if="isPicking(item.msg)" class="reaction-picker" role="group" aria-label="選擇表情">
+                <button
+                  v-for="emoji in REACTIONS"
+                  :key="emoji"
+                  :aria-pressed="hasReacted(item.msg, emoji)"
+                  :disabled="!connected"
+                  @click="pick(item.msg, emoji, $event)"
+                >
+                  {{ emoji }}
+                </button>
+              </div>
+            </div>
           </div>
         </template>
       </template>
     </main>
 
     <div class="composer">
-      <div class="typing">{{ typingText }}</div>
       <div class="composer-inner">
         <textarea
           ref="textareaRef"
@@ -254,22 +284,25 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
           :placeholder="`傳訊息到 #${channel}`"
           rows="1"
           maxlength="500"
+          @focus="picker = null"
           @input="onInput"
           @keydown="onKeydown"
         />
-        <div class="toolbar">
-          <button
-            class="send"
-            :disabled="!connected || !input.trim() || hasBlockedWords"
-            @click="handleSend"
-          >
-            送出
-          </button>
-        </div>
+        <button
+          class="send"
+          aria-label="送出"
+          :disabled="!connected || !input.trim() || hasBlockedWords"
+          @click="handleSend"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M3 20.500 21.500 12 3 3.500v6.600L15 12 3 13.900z" />
+          </svg>
+        </button>
       </div>
       <div id="chat-language-notice" class="language-notice" aria-live="polite">{{ hasBlockedWords ? CHAT_LANGUAGE_NOTICE : '' }}</div>
-      <div class="hint">
-        <kbd>Enter</kbd> 送出 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 換行
+      <div class="footer">
+        <span class="typing">{{ typingText }}</span>
+        <span class="hint">Enter 送出，Shift + Enter 換行</span>
       </div>
     </div>
   </section>

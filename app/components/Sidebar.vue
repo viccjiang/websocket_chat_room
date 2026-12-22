@@ -5,7 +5,6 @@ import { initials, avatarColor } from '../utils/avatar'
 const props = defineProps<{
   username: string
   connected: boolean
-  online: number
   members: string[]
   channel: string
   open: boolean // 只影響手機寬度，較寬的畫面固定顯示
@@ -29,10 +28,7 @@ const others = computed(() => props.members
   <aside id="sidebar" class="sidebar" :class="{ open }" @keydown.esc="emit('close')">
     <div class="workspace">
       <img class="logo" src="/logo.svg" alt="">
-      <div class="info">
-        <div class="name">Pulse Chat</div>
-        <div class="plan">即時聊天室</div>
-      </div>
+      <div class="name">Pulse Chat</div>
       <button ref="closeRef" class="close-btn" @click="emit('close')">關閉</button>
     </div>
 
@@ -40,8 +36,7 @@ const others = computed(() => props.members
       <div class="section">
         <div class="section-title">頻道</div>
         <div class="item active">
-          <span class="hash">#</span>
-          <span class="label">{{ channel }}</span>
+          <span class="label"># {{ channel }}</span>
         </div>
       </div>
 
@@ -49,11 +44,17 @@ const others = computed(() => props.members
         <div id="members-title" class="section-title">在線成員 · {{ members.length }}</div>
         <ul class="members" aria-labelledby="members-title">
           <li class="item">
-            <span class="presence"></span>
+            <span class="avatar" :style="{ background: avatarColor(username) }" aria-hidden="true">
+              {{ initials(username).slice(0, 1) }}
+              <span class="presence on"></span>
+            </span>
             <span class="label">{{ username }}（你）</span>
           </li>
           <li v-for="name in others" :key="name" class="item">
-            <span class="presence"></span>
+            <span class="avatar" :style="{ background: avatarColor(name) }" aria-hidden="true">
+              {{ initials(name).slice(0, 1) }}
+              <span class="presence on"></span>
+            </span>
             <span class="label" :title="name">{{ name }}</span>
           </li>
         </ul>
@@ -64,13 +65,7 @@ const others = computed(() => props.members
       <div class="avatar" :style="{ background: avatarColor(username) }">
         {{ initials(username) }}
       </div>
-      <div class="info">
-        <div class="name">{{ username }}</div>
-        <div class="status">
-          <span class="dot" :class="{ on: connected }"></span>
-          {{ connected ? '在線' : '離線' }} · {{ online }} 人
-        </div>
-      </div>
+      <div class="name">{{ username }}</div>
       <button class="leave-btn" @click="emit('leave')">離開</button>
     </div>
   </aside>

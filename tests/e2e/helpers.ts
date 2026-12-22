@@ -117,7 +117,8 @@ export async function submitName(page: Page, name: string) {
 }
 
 export async function expectConnected(page: Page) {
-  await expect(page.getByText('Connected', { exact: true })).toBeVisible()
+  // 手機寬度不顯示連線狀態，輸入框可以使用就代表已連線
+  await expect(page.getByPlaceholder('傳訊息到')).toBeEnabled()
 }
 
 export async function say(page: Page, text: string) {
@@ -125,5 +126,7 @@ export async function say(page: Page, text: string) {
   await page.getByRole('button', { name: '送出' }).click()
 }
 
-export const bubble = (page: Page, text: string) => page.locator('.bubble').getByText(text, { exact: true })
+export const messageText = (page: Page, text: string) => page.locator('.text').getByText(text, { exact: true })
+export const memberNames = (page: Page) => page.getByRole('list', { name: '在線成員' }).getByRole('listitem').locator('.label')
+export const onlineCount = (page: Page) => page.locator('.chat-header .online')
 export const notice = (page: Page) => page.locator('.notice')
