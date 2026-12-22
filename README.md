@@ -74,6 +74,7 @@ app/
 public/                        # logo 與網站圖示
 
 server/
+├─ entry.cloudflare.ts         # Cloudflare 版進入點，避免找不到的檔案被快取
 ├─ routes/
 │  └─ _ws.ts                   # WebSocket handler，伺服器端驗證與廣播
 ├─ plugins/

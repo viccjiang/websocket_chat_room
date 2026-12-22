@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 const title = 'Pulse Chat｜免註冊的即時聊天室'
 const description = '輸入暱稱就能加入的即時聊天室，支援正在輸入提示、表情回應與斷線自動重連，不保存聊天紀錄。'
 
@@ -42,6 +44,14 @@ export default defineNuxtConfig({
           'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
           'Strict-Transport-Security': 'max-age=31536000'
         }
+      }
+    }
+  },
+  hooks: {
+    // 只有 Cloudflare 版需要，Node 版使用預設的進入點
+    'nitro:init'(nitro) {
+      if (nitro.options.preset === 'cloudflare-durable') {
+        nitro.options.entry = fileURLToPath(new URL('./server/entry.cloudflare.ts', import.meta.url))
       }
     }
   },
