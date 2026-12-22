@@ -53,6 +53,37 @@ test('不採用訊息自稱的暱稱，異常格式也不影響其他人', async
   await expect(page.locator('.message .name')).toHaveText('Mallory')
 })
 
+test('表情回應不能冒名，也不接受清單以外的內容', async ({ connect }) => {
+  const [alice, mallory] = [await connect('Alice'), await connect('Mallory')]
+  alice.say('原本的訊息')
+  await expect.poll(() => mallory.heard('原本的訊息')?.id).toBeTruthy()
+  const id = mallory.heard('原本的訊息')!.id
+  const valid = { type: 'reaction', id, emoji: '👍', on: true }
+  for (const bad of [
+    { ...valid, emoji: '<img src=x>' }, { ...valid, emoji: '💣' }, { ...valid, emoji: ['👍'] }, { ...valid, emoji: '__proto__' },
+    { ...valid, id: 'x'.repeat(5000) }, { ...valid, id: { a: 1 } }, { ...valid, on: 'yes' }, { type: 'reaction' }
+  ]) mallory.send(bad)
+  mallory.send({ ...valid, user: 'Alice', extra: '多餘的資料' })
+
+  await expect.poll(() => alice.messages.filter(m => m.type === 'reaction')).toEqual([{ ...valid, user: 'Mallory' }])
+})
+
+test('正在輸入不能冒名，頻率和發言分開計算，持續濫發會被斷線', async ({ connect }) => {
+  const listener = await connect('Listener')
+  const typist = await connect('Typist')
+  for (let i = 0; i < 20; i++) typist.send({ type: 'typing', user: 'Listener', text: '夾帶的文字' })
+  typist.say('還是可以發言')
+  await expect.poll(() => listener.heard('還是可以發言')?.user).toBe('Typist')
+  const received = listener.messages.filter(m => m.type === 'typing')
+  expect(received).toHaveLength(20)
+  expect(received.every(m => JSON.stringify(m) === JSON.stringify({ type: 'typing', user: 'Typist' }))).toBe(true)
+
+  for (let i = 0; i < 20; i++) typist.send({ type: 'typing' })
+  await expect.poll(() => typist.messages.some(m => m.code === 'flood')).toBe(true)
+  await expect.poll(() => listener.messages.at(-1)?.online).toBe(1)
+  expect(listener.messages.filter(m => m.type === 'typing')).toHaveLength(20)
+})
+
 test('持續洗版會被斷線，其他人只看到限額內的訊息', async ({ connect }) => {
   const listener = await connect('Listener')
   const flooder = await connect('Flooder')

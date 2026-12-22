@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { initials, avatarColor } from '../utils/avatar'
 
 const props = defineProps<{
@@ -8,9 +8,16 @@ const props = defineProps<{
   online: number
   members: string[]
   channel: string
+  open: boolean // 只影響手機寬度，較寬的畫面固定顯示
 }>()
 
-const emit = defineEmits<{ (e: 'leave'): void }>()
+const emit = defineEmits<{
+  (e: 'leave'): void
+  (e: 'close'): void
+}>()
+
+const closeRef = ref<HTMLButtonElement | null>(null)
+watch(() => props.open, open => open && closeRef.value?.focus(), { flush: 'post' })
 
 // 自己排在最前面，其他人依名稱排序
 const others = computed(() => props.members
@@ -19,13 +26,14 @@ const others = computed(() => props.members
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside id="sidebar" class="sidebar" :class="{ open }" @keydown.esc="emit('close')">
     <div class="workspace">
       <div class="logo">P</div>
       <div class="info">
         <div class="name">Pulse Workspace</div>
         <div class="plan">即時聊天室</div>
       </div>
+      <button ref="closeRef" class="close-btn" @click="emit('close')">關閉</button>
     </div>
 
     <div class="nav">
@@ -63,7 +71,7 @@ const others = computed(() => props.members
           {{ connected ? '在線' : '離線' }} · {{ online }} 人
         </div>
       </div>
-      <button class="leave-btn" title="離開" @click="emit('leave')">⎋</button>
+      <button class="leave-btn" @click="emit('leave')">離開</button>
     </div>
   </aside>
 </template>

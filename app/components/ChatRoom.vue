@@ -4,18 +4,24 @@ import type { ChatMessage, ChatNotice } from '../types/chat'
 import { formatTime } from '../utils/formatTime'
 import { initials, avatarColor } from '../utils/avatar'
 import { CHAT_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
+import { REACTIONS, type Reaction } from '#shared/utils/reactions'
 
 const props = defineProps<{
   username: string
   connected: boolean
   online: number
   messages: ChatMessage[]
+  typing: string[]
   notice: ChatNotice | null
   channel: string
+  membersOpen: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'send', text: string): void
+  (e: 'typing'): void
+  (e: 'react', id: string, emoji: Reaction, on: boolean): void
+  (e: 'openMembers'): void
   (e: 'retry'): void
 }>()
 
@@ -23,11 +29,24 @@ const input = ref('')
 const hasBlockedWords = computed(() => hasProfanity(input.value))
 const listRef = ref<HTMLElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const membersRef = ref<HTMLButtonElement | null>(null)
+const pickerFor = ref<string | null>(null) // 正在選表情的訊息編號
+
+const typingText = computed(() => {
+  if (props.typing.length > 2) return '好幾個人正在輸入…'
+  return props.typing.length ? `${props.typing.join('、')} 正在輸入…` : ''
+})
 
 function scrollToBottom() {
   nextTick(() => {
     if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
   })
+}
+
+// 內容高度改變時，只有原本就在底部才捲動，不打斷正在看舊訊息的人
+function stayAtBottom() {
+  const el = listRef.value
+  if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 40) scrollToBottom()
 }
 
 function handleSend() {
@@ -42,6 +61,29 @@ function onKeydown(e: KeyboardEvent) {
     e.preventDefault()
     handleSend()
   }
+}
+
+function onInput() {
+  autoResize()
+  if (textareaRef.value?.value.trim()) emit('typing')
+}
+
+function togglePicker(msg: ChatMessage) {
+  pickerFor.value = pickerFor.value === msg.id ? null : msg.id ?? null
+}
+
+// 選單關閉後按鈕會消失，把焦點還給開啟選單的按鈕，鍵盤操作才不會中斷
+function closePicker(e: Event) {
+  const trigger = (e.currentTarget as HTMLElement).closest('.message')?.querySelector<HTMLElement>('.react-btn')
+  pickerFor.value = null
+  trigger?.focus()
+}
+
+const usersOf = (msg: ChatMessage, emoji: Reaction) => msg.reactions?.[emoji] ?? []
+const hasReacted = (msg: ChatMessage, emoji: Reaction) => usersOf(msg, emoji).includes(props.username)
+
+function toggleReaction(msg: ChatMessage, emoji: Reaction) {
+  if (msg.id) emit('react', msg.id, emoji, !hasReacted(msg, emoji))
 }
 
 function autoResize() {
@@ -85,6 +127,8 @@ const rendered = computed<RenderItem[]>(() => {
 
 // 提示列出現或消失會改變訊息區高度，也要重新捲到底
 watch([() => props.messages.length, () => props.notice], scrollToBottom)
+watch([() => props.messages.map(m => m.reactions), pickerFor], stayAtBottom)
+watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flush: 'post' })
 </script>
 
 <template>
@@ -100,7 +144,16 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
           <span class="dot" :class="{ on: connected }"></span>
           {{ connected ? 'Connected' : 'Disconnected' }}
         </span>
-        <span class="pill">{{ online }} online</span>
+        <span class="pill online">{{ online }} online</span>
+        <button
+          ref="membersRef"
+          class="members-btn"
+          aria-controls="sidebar"
+          :aria-expanded="membersOpen"
+          @click="emit('openMembers')"
+        >
+          成員 {{ online }}
+        </button>
       </div>
     </header>
 
@@ -137,7 +190,50 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
                 <span class="name">{{ item.isMine ? '你' : item.msg.user }}</span>
                 <span class="time">{{ formatTime(item.msg.time) }}</span>
               </div>
-              <div class="bubble">{{ item.msg.text }}</div>
+              <div class="bubble-row">
+                <div class="bubble">{{ item.msg.text }}</div>
+                <button
+                  class="react-btn"
+                  aria-label="加上表情回應"
+                  :aria-expanded="pickerFor === item.msg.id"
+                  :disabled="!connected"
+                  @click="togglePicker(item.msg)"
+                >
+                  ☺
+                </button>
+              </div>
+              <div
+                v-if="pickerFor === item.msg.id"
+                class="reaction-picker"
+                role="group"
+                aria-label="選擇表情"
+                @keydown.esc="closePicker"
+              >
+                <button
+                  v-for="emoji in REACTIONS"
+                  :key="emoji"
+                  :aria-pressed="hasReacted(item.msg, emoji)"
+                  :disabled="!connected"
+                  @click="toggleReaction(item.msg, emoji); closePicker($event)"
+                >
+                  {{ emoji }}
+                </button>
+              </div>
+              <div v-if="item.msg.reactions" class="reactions">
+                <template v-for="emoji in REACTIONS" :key="emoji">
+                  <button
+                    v-if="usersOf(item.msg, emoji).length"
+                    class="reaction"
+                    :aria-pressed="hasReacted(item.msg, emoji)"
+                    :aria-label="`${emoji} ${usersOf(item.msg, emoji).join('、')}`"
+                    :title="usersOf(item.msg, emoji).join('、')"
+                    :disabled="!connected"
+                    @click="toggleReaction(item.msg, emoji)"
+                  >
+                    {{ emoji }} {{ usersOf(item.msg, emoji).length }}
+                  </button>
+                </template>
+              </div>
             </div>
           </div>
         </template>
@@ -145,6 +241,7 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
     </main>
 
     <div class="composer">
+      <div class="typing">{{ typingText }}</div>
       <div class="composer-inner">
         <textarea
           ref="textareaRef"
@@ -155,7 +252,7 @@ watch([() => props.messages.length, () => props.notice], scrollToBottom)
           :placeholder="`傳訊息到 #${channel}`"
           rows="1"
           maxlength="500"
-          @input="autoResize"
+          @input="onInput"
           @keydown="onKeydown"
         />
         <div class="toolbar">

@@ -43,6 +43,17 @@
         color: var(--text-on-dark-muted);
       }
     }
+
+    // 只在手機寬度顯示，見 _layout.scss
+    .close-btn {
+      @include btn-reset;
+      display: none;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-sidebar-active);
+      color: var(--text-on-dark);
+      font-size: 13px;
+    }
   }
 
   .nav {
@@ -153,9 +164,9 @@
     .leave-btn {
       @include btn-reset;
       color: var(--text-on-dark-muted);
-      padding: 6px;
+      padding: 8px 10px;
       border-radius: 6px;
-      font-size: 12px;
+      font-size: 13px;
 
       &:hover { background: rgba(224, 82, 82, .15); color: var(--danger); }
     }

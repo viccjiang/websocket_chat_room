@@ -4,6 +4,7 @@ import type { Peer, Message } from 'crossws'
 import type { ServerError } from '../../app/types/chat'
 import { CHAT_LANGUAGE_NOTICE, NAME_LANGUAGE_NOTICE, hasProfanity } from '#shared/utils/chat-language'
 import { cleanName, nameKey } from '#shared/utils/name'
+import { isReaction } from '#shared/utils/reactions'
 import { clientIp } from '../utils/ip'
 import { MAX_PAYLOAD } from '../utils/limits'
 
@@ -11,10 +12,12 @@ const MAX_PEERS = 100 // 聊天室人數上限
 const MAX_PEERS_PER_IP = 10 // 同一個 IP 的同時連線數上限；公司或學校可能多人共用一個 IP，不宜太低
 const RATE_WINDOW = 10_000 // 發言頻率的計算區間（毫秒）
 const MAX_MESSAGES = 10 // 區間內最多可發言幾則
+const MAX_SIGNALS = 20 // 區間內最多可送出幾次正在輸入與表情回應，和發言分開計算
 const MAX_DROPPED = 20 // 區間內被擋下幾則就斷線
+const MESSAGE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ // crypto.randomUUID() 的格式
 const RESERVED_NAMES = ['你', '系統', '匿名'] // 會和介面用語混淆的暱稱
 
-interface Rate { sent: number[]; dropped: number[]; kicked: boolean }
+interface Rate { sent: number[]; signals: number[]; dropped: number[]; kicked: boolean }
 
 // 以下只存短期狀態，清空也不影響聊天（Cloudflare 休眠後記憶體會清空）
 const rates = new Map<string, Rate>()
@@ -80,18 +83,21 @@ function refuse(peer: Peer, code: ServerError['code'], text: string) {
   peer.close(4001, code)
 }
 
-// 回傳這則訊息是否可以轉發；超過限制時通知發言者，持續洗版則斷線
-function allowMessage(peer: Peer): boolean {
+// 回傳這則訊息是否可以轉發；超過限制時通知發言者，持續洗版則斷線。
+// 除了正在輸入與表情回應，其他內容（包含格式錯誤的）都當成發言計算
+function allowMessage(peer: Peer, type: unknown): boolean {
   const now = Date.now()
   const recent = (times: number[]) => times.filter(t => now - t < RATE_WINDOW)
-  const rate = rates.get(peer.id) ?? { sent: [], dropped: [], kicked: false }
+  const rate = rates.get(peer.id) ?? { sent: [], signals: [], dropped: [], kicked: false }
   rates.set(peer.id, rate)
   if (rate.kicked) return false
 
-  rate.sent = recent(rate.sent)
+  const isSignal = type === 'typing' || type === 'reaction'
+  const kind = isSignal ? 'signals' : 'sent'
+  rate[kind] = recent(rate[kind])
   rate.dropped = recent(rate.dropped)
-  if (rate.sent.length < MAX_MESSAGES) {
-    rate.sent.push(now)
+  if (rate[kind].length < (isSignal ? MAX_SIGNALS : MAX_MESSAGES)) {
+    rate[kind].push(now)
     return true
   }
 
@@ -100,8 +106,10 @@ function allowMessage(peer: Peer): boolean {
     rate.kicked = true
     sendError(peer, 'flood', '短時間內發送太多訊息，已中斷連線。請稍後再重新連線。')
     peer.close(4002, 'flood')
-  } else {
-    // 每則被擋下的都要回覆，否則前端會誤以為伺服器沒有回應
+  } else if (type === 'reaction') {
+    sendError(peer, 'rate_limited', '按得太快了，剛才的表情沒有送出，請稍等幾秒再試。')
+  } else if (type !== 'typing') {
+    // 每則被擋下的發言都要回覆，否則前端會誤以為伺服器沒有回應
     sendError(peer, 'rate_limited', '發言太快了，剛才的訊息沒有送出，請稍等幾秒再試。')
   }
   return false
@@ -164,7 +172,7 @@ export default defineWebSocketHandler({
   },
 
   message(peer: Peer, message: Message) {
-    if (!isActive(peer) || !allowMessage(peer)) return
+    if (!isActive(peer)) return
 
     // 要在解析之前檢查，超大的 JSON 解析後會耗盡記憶體
     if (sizeOf(message) > MAX_PAYLOAD) {
@@ -175,7 +183,18 @@ export default defineWebSocketHandler({
     let data: any
     try {
       data = JSON.parse(message.text())
-    } catch {
+    } catch {}
+    if (!allowMessage(peer, data?.type)) return
+
+    const user = identityOf(peer).name
+    if (data?.type === 'typing') {
+      broadcast(othersOf(peer), { type: 'typing', user })
+      return
+    }
+    if (data?.type === 'reaction') {
+      // 伺服器不保存訊息，無法確認編號是否存在；畫面上找不到對應的訊息時會忽略
+      if (typeof data.id !== 'string' || !MESSAGE_ID.test(data.id) || !isReaction(data.emoji) || typeof data.on !== 'boolean') return
+      broadcast([peer, ...othersOf(peer)], { type: 'reaction', id: data.id, emoji: data.emoji, user, on: data.on })
       return
     }
 
@@ -188,7 +207,8 @@ export default defineWebSocketHandler({
     }
     broadcast([peer, ...othersOf(peer)], {
       type: 'chat',
-      user: identityOf(peer).name,
+      id: crypto.randomUUID(),
+      user,
       text,
       peerId: peer.id,
       time: Date.now()
