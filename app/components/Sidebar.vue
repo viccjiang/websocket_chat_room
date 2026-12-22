@@ -28,9 +28,9 @@ const others = computed(() => props.members
 <template>
   <aside id="sidebar" class="sidebar" :class="{ open }" @keydown.esc="emit('close')">
     <div class="workspace">
-      <div class="logo">P</div>
+      <img class="logo" src="/logo.svg" alt="">
       <div class="info">
-        <div class="name">Pulse Workspace</div>
+        <div class="name">Pulse Chat</div>
         <div class="plan">即時聊天室</div>
       </div>
       <button ref="closeRef" class="close-btn" @click="emit('close')">關閉</button>

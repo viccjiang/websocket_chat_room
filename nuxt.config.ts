@@ -1,7 +1,29 @@
+const title = 'Pulse Chat｜免註冊的即時聊天室'
+const description = '輸入暱稱就能加入的即時聊天室，支援正在輸入提示、表情回應與斷線自動重連，不保存聊天紀錄。'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   devtools: { enabled: true },
   css: ['~/assets/styles/main.scss'],
+  app: {
+    head: {
+      htmlAttrs: { lang: 'zh-Hant-TW' },
+      title,
+      meta: [
+        { name: 'description', content: description },
+        // 分享連結時顯示的標題與說明
+        { property: 'og:title', content: title },
+        { property: 'og:description', content: description },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:url', content: 'https://chat.viccjiang.com/' }
+      ],
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' }, // 不支援 SVG 圖示的瀏覽器使用
+        { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml', sizes: 'any' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }
+      ]
+    }
+  },
   // 首頁不需要伺服器運算，build 時直接產生靜態檔
   routeRules: {
     '/': { prerender: true }

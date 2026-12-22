@@ -1,4 +1,6 @@
-# Pulse Workspace — Nuxt 4 WebSocket 即時聊天室
+<img src="public/logo.svg" alt="Pulse Chat logo" width="72">
+
+# Pulse Chat — Nuxt 4 WebSocket 即時聊天室
 
 使用 Nuxt 4 + Nitro 內建 WebSocket（crossws）打造的即時聊天 demo，UI 參考 Slack / Discord 的工作區風格。
 
@@ -67,6 +69,8 @@ app/
    ├─ _sidebar.scss           # 側邊欄
    ├─ _chat.scss              # 聊天主畫面、訊息氣泡
    └─ _composer.scss          # 輸入框 + toolbar
+
+public/                        # logo 與網站圖示
 
 server/
 ├─ routes/
