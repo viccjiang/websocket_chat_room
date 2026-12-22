@@ -22,6 +22,7 @@ const emit = defineEmits<{
   (e: 'typing'): void
   (e: 'react', id: string, emoji: Reaction, on: boolean): void
   (e: 'openMembers'): void
+  (e: 'leave'): void
   (e: 'retry'): void
 }>()
 
@@ -154,6 +155,7 @@ watch(() => props.membersOpen, open => !open && membersRef.value?.focus(), { flu
         >
           成員 {{ online }}
         </button>
+        <button class="leave-btn" @click="emit('leave')">離開</button>
       </div>
     </header>
 
