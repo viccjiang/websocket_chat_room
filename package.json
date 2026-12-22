@@ -22,7 +22,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "crossws": "^0.3.4",
-    "sass": "^1.80.0",
+    "sass": "^1.109.0",
     "wrangler": "^4.176.0"
   },
   "overrides": {
