@@ -26,6 +26,12 @@
     "wrangler": "^4.176.0"
   },
   "overrides": {
+    "@vercel/nft": {
+      "glob": "^15.0.14"
+    },
+    "miniflare": {
+      "ws": "^8.23.4"
+    },
     "@mapbox/node-pre-gyp": {
       "tar": "^8.1.10"
     },
